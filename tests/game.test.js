@@ -38,6 +38,31 @@ test("no hay palabras repetidas dentro de una categoría", () => {
   assert.equal(get("Object.keys(CATS).flatMap(k => pool(k).filter((x, i, a) => a.indexOf(x) !== i)).join()"), "");
 });
 
+test("deslizar la carta y recordar nombres", () => {
+  const { w, click, errors, get } = load();
+  click("setup");
+  const input = w.document.getElementById("p0");
+  input.value = "Ana, Luis";
+  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  click("start"); click("count"); w.advance(3100);
+  const swipe = dx => {
+    w.advance(400);
+    const el = w.document.querySelector(".word");
+    for (const [type, x] of [["pointerdown", 200], ["pointermove", 200 + dx], ["pointerup", 200 + dx]])
+      el.dispatchEvent(Object.assign(new w.MouseEvent(type, { bubbles: true, clientX: x }), { pointerId: 1 }));
+  };
+  swipe(20);
+  assert.equal(get("S.game.queue.length"), 40, "un toque corto no cuenta");
+  swipe(-120);
+  assert.equal(get("S.game.queue.length"), 39, "izquierda acierta");
+  swipe(120);
+  assert.equal(get("S.game.queue.length"), 39, "derecha pasa");
+  w.advance(40000);
+  assert.equal(w.document.querySelectorAll(".slip.yes").length, 1);
+  assert.equal(get("S.names.join()"), "Ana,Luis");
+  assert.deepEqual(errors, []);
+});
+
 test("penalización, cambio de turno, tiempo sobrante y final", () => {
   const { w, $, click, errors, get } = load();
   click("setup"); click("all"); click("start");

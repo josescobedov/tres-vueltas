@@ -15,7 +15,7 @@ const app = document.getElementById("app");
 
 let S = {
   cats:["Animales","Comida","Objetos"], secs:40, cards:40, penalty:true, statue:false, sound:true,
-  players:["",""], custom:"", used:[], game:null
+  players:["",""], names:[], custom:"", used:[], game:null
 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
@@ -60,6 +60,7 @@ function newGame(){
     fresh = fresh.concat(shuffle(all.filter(w => !fresh.includes(w))));
   }
   const deck = fresh.slice(0, S.cards);
+  S.names = [...new Set(S.players.flatMap(list).concat(S.names))].slice(0,16);
   S.used = S.used.concat(deck).slice(-900);
   S.game = { deck, queue:shuffle(deck.slice()), round:0, team:0, idx:[0,0], carry:0,
     score:[[0,0,0,0],[0,0,0,0]], players:S.players.map(list), statue:S.statue, secs:S.secs, penalty:S.penalty };
@@ -107,10 +108,16 @@ function setup(){
   <h3>Cartas en la partida</h3>${opts("cards",[20,30,40,60])}
   <label class="check"><input type="checkbox" id="penalty" ${S.penalty?"checked":""}>Pasar en la ronda 1 resta 5 segundos</label>
   <label class="check"><input type="checkbox" id="statue" ${S.statue?"checked":""}>Añadir una cuarta ronda: Estatua</label>
-  ${[0,1].map(t=>`<div class="team t${t}"><strong>${TEAMS[t]}</strong><input id="p${t}" aria-label="Jugadores del ${TEAMS[t]}" placeholder="Nombres, separados por comas" value="${esc(S.players[t])}"></div>`).join("")}
+  ${[0,1].map(t=>`<div class="team t${t}"><strong>${TEAMS[t]}</strong><input id="p${t}" aria-label="Jugadores del ${TEAMS[t]}" placeholder="Nombres, separados por comas" value="${esc(S.players[t])}">${nameChips(t)}</div>`).join("")}
+  ${S.names.length?`<button data-a="forget">Olvidar nombres guardados</button>`:""}
   <p class="mute">${n ? `${n} palabras disponibles. Entran ${Math.min(n,S.cards)} en la partida.` : "Elige al menos una categoría."}</p>
   <button class="big go" data-a="start" ${n?"":"disabled style=opacity:.4"}>Empezar</button>
   <button data-a="home">Volver</button>`);
+}
+function nameChips(t){
+  const used = S.players.flatMap(list);
+  const free = S.names.filter(n => !used.includes(n));
+  return free.length ? `<div class="names">${free.map(n=>`<button data-a="name" data-k="${t}" data-v="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : "";
 }
 function lobby(){
   view="lobby"; const g=S.game;
@@ -146,8 +153,8 @@ function play(){
   view="play"; const g=S.game, s=secsLeft(), cat=catOf(g.queue[0]);
   render(`<div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
   <p class="chip">${ROUND[g.round][0]} ${RULES[g.round][0]}, quedan ${g.queue.length}</p>
-  <div class="grow"><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small></div></div>
-  <div class="row"><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button><button class="big ok" data-a="hit">Acierto</button></div>
+  <div class="grow"><p class="hint"><span>← Acierto</span><span>Pasar →</span></p><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small><b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b></div></div>
+  <div class="row"><button class="big ok" data-a="hit">Acierto</button><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button></div>
   <button data-a="pause">Pausa</button>`);
 }
 function tick(){
@@ -186,8 +193,8 @@ function endTurn(){
 function review(){
   view="review"; const g=S.game, seen=g.pending.seen, words=Object.keys(seen);
   render(`<h2>Revisión del turno</h2>
-  <p class="mute">Toca una carta para cambiar entre ✓ y ✗. Aciertos: ${words.filter(w=>seen[w]).length}</p>
-  ${words.map(w=>`<button class="item ${seen[w]?"ok":"no"}" aria-pressed="${!!seen[w]}" data-a="flip" data-v="${esc(w)}"><span>${esc(w)}</span><span class="mark" aria-label="${seen[w]?"acertada":"no acertada"}">${seen[w]?"✓":"✗"}</span></button>`).join("")}
+  <p class="mute">Toca un papel para cambiarlo. Aciertos: ${words.filter(w=>seen[w]).length}</p>
+  <div class="slips">${words.map(w=>`<button class="slip ${seen[w]?"yes":"nope"}" aria-pressed="${!!seen[w]}" data-a="flip" data-v="${esc(w)}"><span>${esc(w)}</span><b aria-label="${seen[w]?"acertada":"no acertada"}">${seen[w]?"✓":"✗"}</b></button>`).join("")}</div>
   <button class="big go" data-a="confirm">Confirmar</button>`);
 }
 function confirmTurn(){
@@ -233,6 +240,36 @@ function install(){
   render(`<div class="grow"><h2>Instalar en iPhone o iPad</h2><p>En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».</p><button class="big go" data-a="home">Volver</button></div>`);
 }
 
+/* Deslizar la carta: izquierda acierta, derecha pasa */
+const SWIPE = 80;
+let drag = null;
+function moveCard(el, dx){
+  el.style.transform = dx ? `translateX(${dx}px) rotate(${dx/18}deg)` : "";
+  el.style.setProperty("--yes", Math.min(1, Math.max(0, -dx/SWIPE)));
+  el.style.setProperty("--nope", Math.min(1, Math.max(0, dx/SWIPE)));
+}
+app.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".word");
+  if (!el || drag || view !== "play") return;
+  drag = { el, id:e.pointerId, x:e.clientX, dx:0 };
+  try { el.setPointerCapture(e.pointerId); } catch (x) {}
+});
+app.addEventListener("pointermove", e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.dx = e.clientX - drag.x;
+  moveCard(drag.el, drag.dx);
+});
+function release(e){
+  if (!drag || e.pointerId !== drag.id) return;
+  const { el, dx } = drag;
+  drag = null;
+  moveCard(el, 0);
+  /* si la carta ya no está en pantalla (fin del turno o pausa), no cuenta */
+  if (e.type === "pointerup" && view === "play" && el.isConnected && Math.abs(dx) >= SWIPE) answer(dx < 0);
+}
+app.addEventListener("pointerup", release);
+app.addEventListener("pointercancel", release);
+
 const actions = {
   install,
   home, rules, setup, start:newGame, count, pause, confirm:confirmTurn,
@@ -250,6 +287,8 @@ app.addEventListener("click", e => {
   else if (a==="all"){ S.cats=catNames(); keepScroll(); }
   else if (a==="none"){ S.cats=[]; keepScroll(); }
   else if (a==="set"){ S[k]=Number(v); keepScroll(); }
+  else if (a==="name"){ S.players[k]=list(S.players[k]).concat(v).join(", "); keepScroll(); }
+  else if (a==="forget"){ S.names=[]; keepScroll(); }
   else actions[a](v);
 });
 app.addEventListener("input", e => {

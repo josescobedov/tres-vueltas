@@ -4,9 +4,9 @@ Juego de fiesta por equipos para un solo móvil. Sin anuncios, compras, cuentas 
 
 **Jugar:** https://josescobedov.github.io/tres-vueltas/
 
-| Inicio | Categorías | Turno |
-|---|---|---|
-| ![Inicio](docs/inicio.png) | ![Categorías](docs/categorias.png) | ![Turno](docs/turno.png) |
+| Inicio | Categorías | Turno | Revisión |
+|---|---|---|---|
+| ![Inicio](docs/inicio.png) | ![Categorías](docs/categorias.png) | ![Turno](docs/turno.png) | ![Revisión](docs/revision.png) |
 
 ## Instalar en el móvil
 
@@ -22,20 +22,20 @@ Después de la primera carga funciona sin conexión.
 Dos equipos, un móvil. Las mismas cartas se usan en todas las rondas.
 
 | Ronda | Cómo se dan las pistas | Al pasar carta |
-|---|---|---|
+|---|---|---|---|
 | 1. Describe | Hablando, sin decir las palabras de la carta | Resta 5 segundos (se puede desactivar) |
 | 2. Una palabra | Una palabra y una respuesta | Sin penalización |
 | 3. Mímica | Gestos y sonidos, sin hablar | Sin penalización |
 | 4. Estatua (opcional) | Una sola postura, sin moverse | Sin penalización |
 
-Al final de cada turno se revisan las cartas y se corrige cada una entre ✓ y ✗. Si se acaban las cartas y quedan 5 segundos o más, la misma persona empieza la ronda siguiente con ese tiempo. Gana el equipo con más aciertos en total.
+Durante el turno se pueden usar los botones o deslizar la carta: **izquierda es acierto y derecha es pasar**. Al final se revisan las cartas, una en cada papel, y se toca para cambiar entre ✓ y ✗. Si se acaban las cartas y quedan 5 segundos o más, la misma persona empieza la ronda siguiente con ese tiempo. Gana el equipo con más aciertos en total.
 
 ## Opciones
 
 - 12 categorías combinables, más una propia con tus palabras.
 - Turnos de 30, 40, 60 o 90 segundos.
 - Partidas de 20, 30, 40 o 60 cartas.
-- Nombres de jugadores opcionales.
+- Nombres de jugadores opcionales, guardados para la siguiente partida.
 
 La partida y los ajustes se guardan solo en el navegador del dispositivo.
 
