@@ -371,6 +371,19 @@ if (enterFull) {
   document.addEventListener("webkitfullscreenchange", sync);
 }
 
+/* Girar la pantalla. En el navegador solo se permite estando en pantalla completa. */
+const turnBtn = document.getElementById("turn");
+if (window.screen.orientation && screen.orientation.lock && window.matchMedia && matchMedia("(pointer:coarse)").matches) {
+  turnBtn.hidden = false;
+  turnBtn.addEventListener("click", async () => {
+    const target = screen.orientation.type.startsWith("portrait") ? "landscape" : "portrait";
+    try {
+      if (!inFull() && !isApp() && enterFull) await enterFull.call(root);
+      await screen.orientation.lock(target);
+    } catch (e) {}
+  });
+}
+
 const actions = {
   install,
   home, rules, setup, next, mix, start:newGame, count, pause, confirm:confirmTurn,

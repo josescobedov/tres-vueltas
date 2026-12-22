@@ -32,7 +32,7 @@ Durante el turno se pueden usar los botones o deslizar la carta: **izquierda es 
 
 ## Opciones
 
-- Botón de pantalla completa arriba a la derecha (no disponible en Safari de iPhone).
+- Botón de pantalla completa arriba a la derecha y de giro arriba a la izquierda (no disponibles en Safari de iPhone).
 - 12 categorías combinables, más una propia con tus palabras.
 - Turnos de 30, 40, 60 o 90 segundos.
 - Partidas de 20, 30, 40 o 60 cartas.

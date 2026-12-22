@@ -74,8 +74,12 @@ th:first-child,td:first-child{text-align:left}
 .zone{min-height:130px}
 .zone .names button{font-size:19px;padding:11px 16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .zone .names button.dragging{position:relative;z-index:5;transition:none;box-shadow:0 12px 24px #0009;cursor:grabbing}
-#full{position:fixed;z-index:10;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px}
-#full[hidden]{display:none}
+#full,#turn{position:fixed;z-index:10;top:calc(10px + env(safe-area-inset-top));width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px}
+#full{right:calc(10px + env(safe-area-inset-right))}
+#turn{left:calc(10px + env(safe-area-inset-left))}
+#full[hidden],#turn[hidden]{display:none}
+/* hueco para que los botones de las esquinas no tapen los títulos */
+main:not([data-view="play"]){padding-top:calc(62px + env(safe-area-inset-top))}
 #full .exit,#full.active .enter{display:none}
 #full.active .exit{display:inline}
 .stamp{position:absolute;top:16px;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font-size:46px;color:#fff;pointer-events:none}
