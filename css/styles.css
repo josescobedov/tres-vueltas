@@ -81,4 +81,24 @@ th:first-child,td:first-child{text-align:left}
 .stamp{position:absolute;top:16px;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font-size:46px;color:#fff;pointer-events:none}
 .stamp.yes{right:16px;background:#148a52;opacity:var(--yes,0)}
 .stamp.nope{left:16px;background:#d9363c;opacity:var(--nope,0)}
+/* turno en horizontal: reloj y botones a la izquierda, carta a la derecha */
+@media (orientation:landscape){
+  main[data-view="play"]{max-width:1100px;display:grid;grid-template-columns:minmax(230px,2fr) 3fr;grid-template-rows:auto auto 1fr auto auto;column-gap:28px;height:100vh;height:100dvh;min-height:0;padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  main[data-view="play"]>*{grid-column:1}
+  main[data-view="play"] .clock{grid-row:1}
+  main[data-view="play"] .chip{grid-row:2;justify-self:center}
+  main[data-view="play"] .row{grid-row:4}
+  main[data-view="play"]>button{grid-row:5}
+  main[data-view="play"] .grow{grid-column:2;grid-row:1/-1;min-height:0;padding-top:44px}
+  main[data-view="play"] .word{flex:1;min-height:0;max-height:520px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  main[data-view="play"]{gap:8px}
+  main[data-view="play"] .clock{width:84px;height:84px;font-size:36px}
+  main[data-view="play"] .word{gap:6px;padding:12px}
+  main[data-view="play"] .word em{font-size:36px}
+  main[data-view="play"] .big{font-size:18px;padding:11px}
+  main[data-view="play"] .hint{display:none}
+  .count{font-size:120px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

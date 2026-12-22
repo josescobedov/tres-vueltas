@@ -76,7 +76,7 @@ function playerName(){
   return p.length ? p[g.idx[g.team] % p.length] : TEAMS[g.team];
 }
 
-function render(html){ app.innerHTML = html; window.scrollTo(0,0); }
+function render(html){ app.dataset.view = view; app.innerHTML = html; window.scrollTo(0,0); }
 
 function home(){
   view="home";
