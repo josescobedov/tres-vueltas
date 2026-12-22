@@ -4,9 +4,17 @@ Juego de fiesta por equipos para un solo móvil. Sin anuncios, compras, cuentas 
 
 **Jugar:** https://josescobedov.github.io/tres-vueltas/
 
-| Inicio | Categorías | Turno | Revisión |
-|---|---|---|---|
-| ![Inicio](docs/inicio.png) | ![Categorías](docs/categorias.png) | ![Turno](docs/turno.png) | ![Revisión](docs/revision.png) |
+| Inicio | Crear partida | Equipos |
+|---|---|---|
+| ![Inicio](docs/inicio.png) | ![Crear partida](docs/jugadores.png) | ![Equipos](docs/equipos.png) |
+
+| Entre turnos | Turno |
+|---|---|
+| ![Entre turnos](docs/entre-turnos.png) | ![Turno](docs/turno.png) |
+
+| Revisión | Final |
+|---|---|
+| ![Revisión](docs/revision.png) | ![Final](docs/final.png) |
 
 ## Instalar en el móvil
 
