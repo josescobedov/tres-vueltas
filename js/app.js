@@ -257,16 +257,23 @@ function secsLeft(){ return Math.max(0, Math.ceil((turn.paused?turn.left:turn.en
 const ringPct = () => Math.min(100, Math.max(0, (turn.end-Date.now())/(S.game.secs*10)));
 function play(){
   view="play"; const g=S.game, s=secsLeft(), cat=catOf(g.queue[0]);
-  render(`<div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
-  <p class="chip">${ROUND[g.round][0]} ${RULES[g.round][0]}, quedan ${g.queue.length}</p>
-  <div class="grow"><p class="hint"><span>← Pasar</span><span>Acierto →</span></p><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small><b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b></div></div>
-  <div class="row"><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button><button class="big ok" data-a="hit">Acierto</button></div>
-  <button data-a="pause">Pausa</button>`);
+  render(`<div class="timebar"><i id="bar" style="width:${ringPct()}%"></i></div>
+  <div class="top">
+    <button class="pausebtn" data-a="pause" aria-label="Pausa" title="Pausa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    <div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
+    <p class="chip">Quedan ${g.queue.length}</p>
+  </div>
+  <div class="word" style="--c:${LOOK[cat][1]}">
+    <div class="face"><p class="roundname">${ROUND[g.round][0]} ${RULES[g.round][0]}</p><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small></div>
+    <button class="act no" data-a="pass"><b aria-hidden="true">✗</b>Pasar${g.round===0&&g.penalty?"<i>-5 s</i>":""}</button>
+    <button class="act ok" data-a="hit"><b aria-hidden="true">✓</b>Acierto</button>
+    <b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b>
+  </div>`);
 }
 function tick(){
   if (!turn || turn.paused) return;
   const s=secsLeft(), el=document.getElementById("clock");
-  if (el){ el.textContent=s; el.classList.toggle("low",s<=5); el.style.setProperty("--p",ringPct()); }
+  if (el){ el.textContent=s; el.classList.toggle("low",s<=5); el.style.setProperty("--p",ringPct()); document.getElementById("bar").style.width=ringPct()+"%"; }
   if (s<=5 && s>0 && s!==turn.last){ beep([990],.08,"square"); turn.last=s; }
   if (s<=0) endTurn();
 }
@@ -356,7 +363,7 @@ function moveCard(el, dx){
 }
 app.addEventListener("pointerdown", e => {
   const el = e.target.closest(".word");
-  if (!el || drag || view !== "play") return;
+  if (!el || drag || view !== "play" || e.target.closest("button")) return;
   drag = { el, id:e.pointerId, x:e.clientX, dx:0 };
   try { el.setPointerCapture(e.pointerId); } catch (x) {}
 });
