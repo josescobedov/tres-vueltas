@@ -111,6 +111,7 @@ test("penalización, cambio de turno, tiempo sobrante y final", () => {
   click("count"); w.advance(3100);
   w.advance(400); click("pass");
   assert.equal(w.document.getElementById("clock").textContent, "35");
+  assert.equal(w.document.querySelector(".flash").textContent, "−5 s");
   w.advance(400); click("hit");
   w.advance(40000); click("confirm");
   assert.equal(get("S.game.team"), 1);

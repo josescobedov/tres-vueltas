@@ -125,4 +125,8 @@ main[data-view="play"] .word{flex:1;min-height:0;min-width:0;gap:14px;padding:20
   .pausebtn{padding:2px 18px}
   .count{font-size:120px}
 }
+.flash{position:fixed;z-index:20;left:50%;top:calc(92px + env(safe-area-inset-top));translate:-50% 0;pointer-events:none;font:800 18px/1 var(--head);padding:6px 14px;border-radius:99px;opacity:.85;animation:flash .7s ease-out forwards}
+.flash.ok{background:var(--ok);color:#06331d}.flash.no{background:var(--no);color:#fff}
+@keyframes flash{0%{opacity:0;transform:translateY(6px) scale(.8)}20%,55%{opacity:.85;transform:none}100%{opacity:0;transform:translateY(-10px)}}
+@media (orientation:landscape) and (max-height:500px){.flash{top:calc(64px + env(safe-area-inset-top));font-size:15px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

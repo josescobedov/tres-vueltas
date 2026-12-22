@@ -285,10 +285,21 @@ function pause(){
   turn.left=Math.max(0,turn.end-Date.now()); turn.paused=true; view="pause";
   render(`<div class="grow center"><h2>Pausa</h2><p>La carta está oculta.</p><button class="big go" data-a="unpause">Continuar</button></div>`);
 }
+/* aviso breve junto al reloj; va fuera de #app para que no lo borre el redibujado */
+function flash(text, kind){
+  document.querySelectorAll(".flash").forEach(x => x.remove());
+  const el = document.createElement("div");
+  el.className = "flash " + kind;
+  el.setAttribute("aria-hidden", "true");
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 700);
+}
 function answer(hit){
   if (Date.now()-tapAt<350) return; /* evita el doble toque */
   tapAt=Date.now();
   const g=S.game, w=g.queue.shift();
+  flash(hit ? "✓" : g.round===0 && g.penalty ? "−5 s" : "✗", hit ? "ok" : "no");
   if (hit){ turn.seen[w]=true; beep([660,990]); buzz(40); }
   else {
     turn.seen[w]=turn.seen[w]||false; g.queue.push(w); beep([200],.18,"sawtooth"); buzz([30,40,30]);
