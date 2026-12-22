@@ -24,6 +24,7 @@ function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e)
 
 const list = s => s.split(/[\n,|]+/).map(x => x.trim()).filter(Boolean);
 if (S.teams === null) S.teams = S.players.map(list);
+S.names = [...new Set(S.names.concat(list(S.roster)))];
 const pool = name => list(name === "Mis palabras" ? S.custom : CATS[name] || "");
 const catNames = () => Object.keys(CATS).concat(list(S.custom).length ? ["Mis palabras"] : []);
 function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -65,7 +66,7 @@ function newGame(){
   const deck = fresh.slice(0, S.cards);
   syncTeams();
   S.players = S.teams.map(t => t.join(", "));
-  S.names = [...new Set(S.players.flatMap(list).concat(S.names))].slice(0,16);
+  S.names = [...new Set(S.names.concat(roster()))];
   S.used = S.used.concat(deck).slice(-900);
   S.game = { deck, queue:shuffle(deck.slice()), round:0, team:0, idx:[0,0], carry:0,
     score:[[0,0,0,0],[0,0,0,0]], players:S.players.map(list), statue:S.statue, secs:S.secs, penalty:S.penalty };
@@ -104,7 +105,10 @@ function setup(){
   view="setup";
   const n = available().length;
   const opts = (key, vals) => `<div class="row">${vals.map(v=>`<button data-a="set" data-k="${key}" data-v="${v}" class="seg ${S[key]===v?"on":""}" aria-pressed="${S[key]===v}">${v}</button>`).join("")}</div>`;
-  render(`<h2>Categorías</h2>
+  render(`<h2>¿Quién juega?</h2>
+  <div class="row add"><input id="newname" aria-label="Nombre nuevo" placeholder="Escribe un nombre" enterkeyhint="done" autocomplete="off"><button class="go" data-a="addname">Añadir</button></div>
+  <div id="players">${playersHtml()}</div>
+  <h2>Categorías</h2>
   <div class="row"><button data-a="all">Todas</button><button data-a="none">Ninguna</button></div>
   <div class="grid">${catNames().map(c=>`<button style="--c:${LOOK[c][1]}" class="cat ${S.cats.includes(c)?"on":""}" aria-pressed="${S.cats.includes(c)}" data-a="cat" data-v="${esc(c)}"><b aria-hidden="true">${LOOK[c][0]}</b>${esc(c)}<small>${pool(c).length} palabras</small></button>`).join("")}</div>
   <h3>Mis palabras</h3>
@@ -113,18 +117,40 @@ function setup(){
   <h3>Cartas en la partida</h3>${opts("cards",[20,30,40,60])}
   <label class="check"><input type="checkbox" id="penalty" ${S.penalty?"checked":""}>Pasar en la ronda 1 resta 5 segundos</label>
   <label class="check"><input type="checkbox" id="statue" ${S.statue?"checked":""}>Añadir una cuarta ronda: Estatua</label>
-  <h3>Jugadores</h3>
-  <textarea id="roster" aria-label="Nombres de todos los jugadores" placeholder="Todos los nombres, separados por comas (opcional)">${esc(S.roster)}</textarea>
-  ${nameChips()}
-  ${S.names.length?`<button data-a="forget">Olvidar nombres guardados</button>`:""}
   <p class="mute">${n ? `${n} palabras disponibles. Entran ${Math.min(n,S.cards)} en la partida.` : "Elige al menos una categoría."}</p>
   <button class="big go" data-a="next" ${n?"":"disabled style=opacity:.4"}>Siguiente</button>
   <button data-a="home">Volver</button>`);
 }
-function nameChips(){
-  const used = roster();
-  const free = S.names.filter(n => !used.includes(n));
-  return free.length ? `<div class="names">${free.map(n=>`<button data-a="name" data-v="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : "";
+/* Jugadores: se toca un nombre guardado para que juegue, o se escribe uno nuevo */
+let erasing = false;
+function playersHtml(){
+  const playing = roster();
+  return `<p class="mute">${erasing ? "Toca un nombre para borrarlo." : playing.length ? `Juegan ${playing.length}. Toca un nombre para ponerlo o quitarlo.` : S.names.length ? "Toca los nombres de quienes juegan." : "Escribe los nombres, o sigue sin ellos."}</p>
+  <div class="names">${S.names.map(n=>`<button data-a="name" data-v="${esc(n)}" class="${erasing?"erase":playing.includes(n)?"sel":""}" aria-pressed="${playing.includes(n)}">${erasing?"✗ ":playing.includes(n)?"✓ ":""}${esc(n)}</button>`).join("")}</div>
+  ${S.names.length?`<button class="link" data-a="erase">${erasing?"Terminar de borrar":"Borrar nombres guardados"}</button>`:""}`;
+}
+function refreshPlayers(){
+  save();
+  const el = document.getElementById("players");
+  if (el) el.innerHTML = playersHtml();
+}
+function addNames(){
+  const input = document.getElementById("newname");
+  if (!input) return;
+  const typed = list(input.value);
+  input.value = "";
+  if (!typed.length) return;
+  /* "ana" y "Ana" son la misma persona */
+  const found = typed.map(t => S.names.find(n => n.toLowerCase() === t.toLowerCase()) || t);
+  S.names = [...new Set(found.concat(S.names))];
+  S.roster = [...new Set(roster().concat(found))].join(", ");
+  erasing = false;
+  refreshPlayers();
+}
+function toggleName(n){
+  if (erasing){ S.names = S.names.filter(x => x !== n); S.roster = roster().filter(x => x !== n).join(", "); }
+  else S.roster = (roster().includes(n) ? roster().filter(x => x !== n) : roster().concat(n)).join(", ");
+  refreshPlayers();
 }
 
 /* Reparto en equipos */
@@ -135,7 +161,7 @@ function syncTeams(){
   all.filter(n => !S.teams.flat().includes(n))
     .forEach(n => S.teams[S.teams[0].length <= S.teams[1].length ? 0 : 1].push(n));
 }
-function next(){ if (roster().length) teams(); else newGame(); }
+function next(){ addNames(); if (roster().length) teams(); else newGame(); }
 function teams(){
   view="teams"; syncTeams(); save();
   render(`<h2>Equipos</h2>
@@ -233,8 +259,8 @@ function play(){
   view="play"; const g=S.game, s=secsLeft(), cat=catOf(g.queue[0]);
   render(`<div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
   <p class="chip">${ROUND[g.round][0]} ${RULES[g.round][0]}, quedan ${g.queue.length}</p>
-  <div class="grow"><p class="hint"><span>← Acierto</span><span>Pasar →</span></p><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small><b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b></div></div>
-  <div class="row"><button class="big ok" data-a="hit">Acierto</button><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button></div>
+  <div class="grow"><p class="hint"><span>← Pasar</span><span>Acierto →</span></p><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small><b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b></div></div>
+  <div class="row"><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button><button class="big ok" data-a="hit">Acierto</button></div>
   <button data-a="pause">Pausa</button>`);
 }
 function tick(){
@@ -320,13 +346,13 @@ function install(){
   render(`<div class="grow"><h2>Instalar en iPhone o iPad</h2><p>En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».</p><button class="big go" data-a="home">Volver</button></div>`);
 }
 
-/* Deslizar la carta: izquierda acierta, derecha pasa */
+/* Deslizar la carta: derecha acierta, izquierda pasa */
 const SWIPE = 80;
 let drag = null;
 function moveCard(el, dx){
   el.style.transform = dx ? `translateX(${dx}px) rotate(${dx/18}deg)` : "";
-  el.style.setProperty("--yes", Math.min(1, Math.max(0, -dx/SWIPE)));
-  el.style.setProperty("--nope", Math.min(1, Math.max(0, dx/SWIPE)));
+  el.style.setProperty("--yes", Math.min(1, Math.max(0, dx/SWIPE)));
+  el.style.setProperty("--nope", Math.min(1, Math.max(0, -dx/SWIPE)));
 }
 app.addEventListener("pointerdown", e => {
   const el = e.target.closest(".word");
@@ -345,7 +371,7 @@ function release(e){
   drag = null;
   moveCard(el, 0);
   /* si la carta ya no está en pantalla (fin del turno o pausa), no cuenta */
-  if (e.type === "pointerup" && view === "play" && el.isConnected && Math.abs(dx) >= SWIPE) answer(dx < 0);
+  if (e.type === "pointerup" && view === "play" && el.isConnected && Math.abs(dx) >= SWIPE) answer(dx > 0);
 }
 app.addEventListener("pointerup", release);
 app.addEventListener("pointercancel", release);
@@ -401,18 +427,23 @@ app.addEventListener("click", e => {
   else if (a==="all"){ S.cats=catNames(); keepScroll(); }
   else if (a==="none"){ S.cats=[]; keepScroll(); }
   else if (a==="set"){ S[k]=Number(v); keepScroll(); }
-  else if (a==="name"){ S.roster=roster().concat(v).join(", "); keepScroll(); }
+  else if (a==="name") toggleName(v);
+  else if (a==="addname") addNames();
+  else if (a==="erase"){ erasing=!erasing; refreshPlayers(); }
   else if (a==="move"){ moveTo(v, S.teams[0].includes(v) ? 1 : 0); }
-  else if (a==="forget"){ S.names=[]; keepScroll(); }
   else actions[a](v);
 });
 app.addEventListener("input", e => {
   const t=e.target;
   if (t.id==="custom") S.custom=t.value;
-  else if (t.id==="roster") S.roster=t.value;
   else if (t.type==="checkbox") S[t.id]=t.checked;
   save();
 });
+app.addEventListener("keydown", e => {
+  if (e.target.id === "newname" && e.key === "Enter"){ e.preventDefault(); addNames(); }
+});
+/* al pulsar "Añadir" el teclado sigue abierto */
+app.addEventListener("pointerdown", e => { if (e.target.closest('[data-a="addname"]')) e.preventDefault(); });
 app.addEventListener("change", e => {
   if (e.target.id!=="custom") return;
   if (list(S.custom).length && !S.cats.includes("Mis palabras")) S.cats.push("Mis palabras");

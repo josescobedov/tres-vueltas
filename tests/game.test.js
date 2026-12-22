@@ -41,9 +41,8 @@ test("no hay palabras repetidas dentro de una categoría", () => {
 test("deslizar la carta y recordar nombres", () => {
   const { w, click, errors, get } = load();
   click("setup");
-  const input = w.document.getElementById("roster");
-  input.value = "Ana, Luis";
-  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  w.document.getElementById("newname").value = "Ana, Luis";
+  click("addname");
   click("next"); click("start"); click("count"); w.advance(3100);
   const swipe = dx => {
     w.advance(400);
@@ -53,10 +52,10 @@ test("deslizar la carta y recordar nombres", () => {
   };
   swipe(20);
   assert.equal(get("S.game.queue.length"), 40, "un toque corto no cuenta");
-  swipe(-120);
-  assert.equal(get("S.game.queue.length"), 39, "izquierda acierta");
   swipe(120);
-  assert.equal(get("S.game.queue.length"), 39, "derecha pasa");
+  assert.equal(get("S.game.queue.length"), 39, "derecha acierta");
+  swipe(-120);
+  assert.equal(get("S.game.queue.length"), 39, "izquierda pasa");
   w.advance(40000);
   assert.equal(w.document.querySelectorAll(".slip.yes").length, 1);
   assert.equal(get("S.names.join()"), "Ana,Luis");
@@ -66,9 +65,8 @@ test("deslizar la carta y recordar nombres", () => {
 test("repartir y mezclar equipos", () => {
   const { w, $, click, errors, get } = load();
   click("setup");
-  const input = w.document.getElementById("roster");
-  input.value = "Ana, Luis, Eva, Juan, Marta";
-  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  w.document.getElementById("newname").value = "Ana, Luis, Eva, Juan, Marta";
+  click("addname");
   click("next");
   const sizes = () => get("S.teams.map(t => t.length).sort().join()");
   assert.equal(sizes(), "2,3");
@@ -84,6 +82,24 @@ test("repartir y mezclar equipos", () => {
   assert.ok(get("S.teams[1]").includes(name), "tocar cambia de equipo");
   click("start");
   assert.equal(get("S.game.players.flat().length"), 5);
+  assert.deepEqual(errors, []);
+});
+
+test("activar nombres guardados con un toque", () => {
+  const { w, click, errors, get } = load();
+  click("setup");
+  w.document.getElementById("newname").value = "Ana, Luis";
+  click("addname");
+  const chip = n => w.document.querySelector('[data-a="name"][data-v="' + n + '"]');
+  chip("Ana").click();
+  assert.equal(get("roster().join()"), "Luis");
+  chip("Ana").click();
+  assert.equal(get("roster().join()"), "Luis,Ana");
+  w.document.getElementById("newname").value = "ana";
+  click("addname");
+  assert.equal(get("S.names.join()"), "Ana,Luis", "no duplica nombres");
+  click("erase"); chip("Luis").click();
+  assert.equal(get("S.names.join()"), "Ana");
   assert.deepEqual(errors, []);
 });
 
