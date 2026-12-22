@@ -35,7 +35,7 @@ Durante el turno se pueden usar los botones o deslizar la carta: **izquierda es 
 - 12 categorías combinables, más una propia con tus palabras.
 - Turnos de 30, 40, 60 o 90 segundos.
 - Partidas de 20, 30, 40 o 60 cartas.
-- Nombres de jugadores opcionales, guardados para la siguiente partida.
+- Nombres de jugadores opcionales, guardados para la siguiente partida. Se escriben todos juntos y después se reparten arrastrándolos a un equipo (o tocándolos), o con el botón «Mezclar».
 
 La partida y los ajustes se guardan solo en el navegador del dispositivo.
 

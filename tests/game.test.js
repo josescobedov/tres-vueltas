@@ -41,10 +41,10 @@ test("no hay palabras repetidas dentro de una categoría", () => {
 test("deslizar la carta y recordar nombres", () => {
   const { w, click, errors, get } = load();
   click("setup");
-  const input = w.document.getElementById("p0");
+  const input = w.document.getElementById("roster");
   input.value = "Ana, Luis";
   input.dispatchEvent(new w.Event("input", { bubbles: true }));
-  click("start"); click("count"); w.advance(3100);
+  click("next"); click("start"); click("count"); w.advance(3100);
   const swipe = dx => {
     w.advance(400);
     const el = w.document.querySelector(".word");
@@ -63,9 +63,33 @@ test("deslizar la carta y recordar nombres", () => {
   assert.deepEqual(errors, []);
 });
 
+test("repartir y mezclar equipos", () => {
+  const { w, $, click, errors, get } = load();
+  click("setup");
+  const input = w.document.getElementById("roster");
+  input.value = "Ana, Luis, Eva, Juan, Marta";
+  input.dispatchEvent(new w.Event("input", { bubbles: true }));
+  click("next");
+  const sizes = () => get("S.teams.map(t => t.length).sort().join()");
+  assert.equal(sizes(), "2,3");
+  for (let i = 0; i < 20; i++) {
+    const before = get("S.teams[0].slice().sort().join()");
+    click("mix");
+    assert.notEqual(get("S.teams[0].slice().sort().join()"), before, "mezclar cambia los equipos");
+    assert.equal(sizes(), "2,3");
+    assert.equal(get("S.teams.flat().sort().join()"), "Ana,Eva,Juan,Luis,Marta");
+  }
+  const name = get("S.teams[0][0]");
+  $("move").click();
+  assert.ok(get("S.teams[1]").includes(name), "tocar cambia de equipo");
+  click("start");
+  assert.equal(get("S.game.players.flat().length"), 5);
+  assert.deepEqual(errors, []);
+});
+
 test("penalización, cambio de turno, tiempo sobrante y final", () => {
   const { w, $, click, errors, get } = load();
-  click("setup"); click("all"); click("start");
+  click("setup"); click("all"); click("next");
   assert.equal(get("S.game.queue.length"), 40);
 
   click("count"); w.advance(3100);

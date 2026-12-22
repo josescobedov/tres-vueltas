@@ -15,12 +15,15 @@ const app = document.getElementById("app");
 
 let S = {
   cats:["Animales","Comida","Objetos"], secs:40, cards:40, penalty:true, statue:false, sound:true,
-  players:["",""], names:[], custom:"", used:[], game:null
+  players:["",""], roster:null, teams:null, names:[], custom:"", used:[], game:null
 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+/* partidas guardadas con la versión anterior: un cuadro por equipo */
+if (S.roster === null) S.roster = S.players.filter(Boolean).join(", ");
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const list = s => s.split(/[\n,|]+/).map(x => x.trim()).filter(Boolean);
+if (S.teams === null) S.teams = S.players.map(list);
 const pool = name => list(name === "Mis palabras" ? S.custom : CATS[name] || "");
 const catNames = () => Object.keys(CATS).concat(list(S.custom).length ? ["Mis palabras"] : []);
 function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -60,6 +63,8 @@ function newGame(){
     fresh = fresh.concat(shuffle(all.filter(w => !fresh.includes(w))));
   }
   const deck = fresh.slice(0, S.cards);
+  syncTeams();
+  S.players = S.teams.map(t => t.join(", "));
   S.names = [...new Set(S.players.flatMap(list).concat(S.names))].slice(0,16);
   S.used = S.used.concat(deck).slice(-900);
   S.game = { deck, queue:shuffle(deck.slice()), round:0, team:0, idx:[0,0], carry:0,
@@ -108,17 +113,92 @@ function setup(){
   <h3>Cartas en la partida</h3>${opts("cards",[20,30,40,60])}
   <label class="check"><input type="checkbox" id="penalty" ${S.penalty?"checked":""}>Pasar en la ronda 1 resta 5 segundos</label>
   <label class="check"><input type="checkbox" id="statue" ${S.statue?"checked":""}>Añadir una cuarta ronda: Estatua</label>
-  ${[0,1].map(t=>`<div class="team t${t}"><strong>${TEAMS[t]}</strong><input id="p${t}" aria-label="Jugadores del ${TEAMS[t]}" placeholder="Nombres, separados por comas" value="${esc(S.players[t])}">${nameChips(t)}</div>`).join("")}
+  <h3>Jugadores</h3>
+  <textarea id="roster" aria-label="Nombres de todos los jugadores" placeholder="Todos los nombres, separados por comas (opcional)">${esc(S.roster)}</textarea>
+  ${nameChips()}
   ${S.names.length?`<button data-a="forget">Olvidar nombres guardados</button>`:""}
   <p class="mute">${n ? `${n} palabras disponibles. Entran ${Math.min(n,S.cards)} en la partida.` : "Elige al menos una categoría."}</p>
-  <button class="big go" data-a="start" ${n?"":"disabled style=opacity:.4"}>Empezar</button>
+  <button class="big go" data-a="next" ${n?"":"disabled style=opacity:.4"}>Siguiente</button>
   <button data-a="home">Volver</button>`);
 }
-function nameChips(t){
-  const used = S.players.flatMap(list);
+function nameChips(){
+  const used = roster();
   const free = S.names.filter(n => !used.includes(n));
-  return free.length ? `<div class="names">${free.map(n=>`<button data-a="name" data-k="${t}" data-v="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : "";
+  return free.length ? `<div class="names">${free.map(n=>`<button data-a="name" data-v="${esc(n)}">+ ${esc(n)}</button>`).join("")}</div>` : "";
 }
+
+/* Reparto en equipos */
+const roster = () => [...new Set(list(S.roster))];
+function syncTeams(){
+  const all = roster();
+  S.teams = S.teams.map(t => t.filter(n => all.includes(n)));
+  all.filter(n => !S.teams.flat().includes(n))
+    .forEach(n => S.teams[S.teams[0].length <= S.teams[1].length ? 0 : 1].push(n));
+}
+function next(){ if (roster().length) teams(); else newGame(); }
+function teams(){
+  view="teams"; syncTeams(); save();
+  render(`<h2>Equipos</h2>
+  <p class="mute">Arrastra cada nombre a un equipo, o tócalo para cambiarlo.</p>
+  ${[0,1].map(t=>`<div class="team zone t${t}" data-t="${t}"><strong>${TEAMS[t]} (${S.teams[t].length})</strong>
+    <div class="names">${S.teams[t].map(n=>`<button class="player" data-a="move" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div></div>`).join("")}
+  <button class="big" data-a="mix">🔀 Mezclar</button>
+  <button class="big go" data-a="start">Empezar</button>
+  <button data-a="setup">Volver</button>`);
+}
+function mix(){
+  const all = roster();
+  if (all.length < 2) return;
+  const key = t => t[0].slice().sort().join("\n");
+  const before = key(S.teams);
+  let next;
+  do {
+    const order = shuffle(all.slice());
+    /* con número impar, el equipo que lleva uno más se sortea */
+    const half = Math[Math.random() < .5 ? "floor" : "ceil"](order.length / 2);
+    next = [order.slice(0, half), order.slice(half)];
+  } while (key(next) === before);
+  S.teams = next;
+  beep([440,550,660],.07); buzz(30);
+  teams();
+}
+function moveTo(name, t){
+  if (S.teams[t].includes(name)) return;
+  S.teams = S.teams.map(x => x.filter(n => n !== name));
+  S.teams[t].push(name);
+  teams();
+}
+let chip = null;
+app.addEventListener("pointerdown", e => {
+  const el = e.target.closest(".player");
+  if (!el || chip) return;
+  chip = { el, id:e.pointerId, x:e.clientX, y:e.clientY, moved:false };
+  try { el.setPointerCapture(e.pointerId); } catch (x) {}
+});
+app.addEventListener("pointermove", e => {
+  if (!chip || e.pointerId !== chip.id) return;
+  const dx=e.clientX-chip.x, dy=e.clientY-chip.y;
+  if (!chip.moved && Math.hypot(dx,dy) < 8) return;
+  chip.moved = true;
+  chip.el.classList.add("dragging");
+  chip.el.style.transform = `translate(${dx}px,${dy}px) rotate(-4deg)`;
+});
+function drop(e){
+  if (!chip || e.pointerId !== chip.id) return;
+  const { el, moved } = chip;
+  chip = null;
+  if (!moved) return; /* un toque lo gestiona el clic */
+  el.style.transform = "";
+  el.classList.remove("dragging");
+  if (e.type !== "pointerup" || !document.elementFromPoint) return;
+  el.style.visibility = "hidden";
+  const zone = document.elementFromPoint(e.clientX, e.clientY)?.closest(".zone");
+  el.style.visibility = "";
+  if (zone) moveTo(el.dataset.v, Number(zone.dataset.t));
+}
+app.addEventListener("pointerup", drop);
+app.addEventListener("pointercancel", drop);
+
 function lobby(){
   view="lobby"; const g=S.game;
   render(`<div class="grow center">
@@ -272,7 +352,7 @@ app.addEventListener("pointercancel", release);
 
 const actions = {
   install,
-  home, rules, setup, start:newGame, count, pause, confirm:confirmTurn,
+  home, rules, setup, next, mix, start:newGame, count, pause, confirm:confirmTurn,
   resume:()=>S.game.pending?review():lobby(),
   sound:()=>{ S.sound=!S.sound; save(); home(); },
   unpause:()=>{ turn.paused=false; turn.end=Date.now()+turn.left; awake(); play(); },
@@ -287,14 +367,15 @@ app.addEventListener("click", e => {
   else if (a==="all"){ S.cats=catNames(); keepScroll(); }
   else if (a==="none"){ S.cats=[]; keepScroll(); }
   else if (a==="set"){ S[k]=Number(v); keepScroll(); }
-  else if (a==="name"){ S.players[k]=list(S.players[k]).concat(v).join(", "); keepScroll(); }
+  else if (a==="name"){ S.roster=roster().concat(v).join(", "); keepScroll(); }
+  else if (a==="move"){ moveTo(v, S.teams[0].includes(v) ? 1 : 0); }
   else if (a==="forget"){ S.names=[]; keepScroll(); }
   else actions[a](v);
 });
 app.addEventListener("input", e => {
   const t=e.target;
   if (t.id==="custom") S.custom=t.value;
-  else if (t.id==="p0"||t.id==="p1") S.players[+t.id[1]]=t.value;
+  else if (t.id==="roster") S.roster=t.value;
   else if (t.type==="checkbox") S[t.id]=t.checked;
   save();
 });
