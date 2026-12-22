@@ -227,14 +227,19 @@ app.addEventListener("pointercancel", drop);
 
 function lobby(){
   view="lobby"; const g=S.game;
-  render(`<div class="grow center">
-    <div class="hero" style="--c:${ROUND[g.round][1]}"><em aria-hidden="true">${ROUND[g.round][0]}</em>
-      <p><strong>Ronda ${g.round+1} de ${roundsTotal()}</strong></p><h1>${RULES[g.round][0]}</h1><p>${RULES[g.round][1]}</p></div>
-    <div class="team t${g.team}"><p>Coge el móvil</p><h2>${esc(playerName())}</h2><p>${TEAMS[g.team]}</p></div>
-    <p class="mute">Quedan ${g.queue.length} cartas. Tienes ${g.carry || g.secs} segundos.</p>
+  const total = t => g.score[t].reduce((x,y)=>x+y,0);
+  const side = t => `<p class="side t${t}${t===g.team?" now":""}"><small>${TEAMS[t].replace("Equipo ","")}</small><strong>${total(t)}</strong></p>`;
+  render(`<div class="lobby t${g.team}">
+    <p class="round">Ronda ${g.round+1} de ${roundsTotal()} · ${RULES[g.round][0]}</p>
+    <h1 class="name">${esc(playerName())}</h1>
+    <div class="middle">
+      ${side(0)}
+      <div class="ring" style="--p:${100*g.queue.length/g.deck.length}"><strong>${g.queue.length}</strong><small>cartas</small></div>
+      ${side(1)}
+    </div>
+    ${g.carry?`<p class="round">Te sobraron ${g.carry} segundos</p>`:""}
     <button class="big go" data-a="count">Estoy listo</button>
-    ${scoreTable()}
-    <button data-a="home">Salir al inicio</button>
+    <button class="link" data-a="home">Salir al inicio</button>
   </div>`);
 }
 function count(){

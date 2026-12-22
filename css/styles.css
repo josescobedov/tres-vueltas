@@ -129,4 +129,27 @@ main[data-view="play"] .word{flex:1;min-height:0;min-width:0;gap:14px;padding:20
 .flash.ok{background:var(--ok);color:#06331d}.flash.no{background:var(--no);color:#fff}
 @keyframes flash{0%{opacity:0;transform:translateY(6px) scale(.8)}20%,55%{opacity:.85;transform:none}100%{opacity:0;transform:translateY(-10px)}}
 @media (orientation:landscape) and (max-height:500px){.flash{top:calc(64px + env(safe-area-inset-top));font-size:15px}}
+/* entre turnos: nombre en grande, cartas en un anillo y marcador a los lados */
+main[data-view="lobby"]{max-width:900px}
+.lobby{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3vh,26px);text-align:center}
+.lobby.t0{--team:var(--a)}.lobby.t1{--team:var(--b)}
+.lobby .round{font-weight:800;color:var(--mute);font-size:clamp(15px,2.4vh,20px)}
+.lobby .name{color:var(--team);font-size:clamp(52px,min(18vw,20vh),190px);line-height:1.05;overflow-wrap:anywhere;max-width:100%}
+.middle{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;gap:10px}
+.ring{width:clamp(140px,min(34vh,48vw),270px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(closest-side,var(--bg) 82%,transparent 84%),conic-gradient(var(--team) calc(var(--p)*1%),#fff2 0)}
+.ring strong{font:800 clamp(56px,13vh,104px)/1 var(--head)}
+.ring small{font-weight:800;color:var(--mute);font-size:18px}
+.side{opacity:.55}.side.now{opacity:1}
+.side.t0{color:var(--a)}.side.t1{color:var(--b)}
+.side small{display:block;font-weight:800;font-size:clamp(15px,3vh,26px)}
+.side strong{display:block;font:800 clamp(40px,11vh,84px)/1.1 var(--head)}
+.lobby .go{width:min(100%,460px)}
+@media (orientation:landscape) and (max-height:500px){
+  main[data-view="lobby"]{padding-top:8px;padding-bottom:8px}
+  .lobby{gap:4px}
+  .lobby .name{font-size:clamp(40px,17vh,84px)}
+  .ring{width:120px}.ring strong{font-size:46px}.ring small{font-size:13px}
+  .lobby .big{font-size:19px;padding:9px}
+  .lobby .link{margin-top:0;padding:2px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
