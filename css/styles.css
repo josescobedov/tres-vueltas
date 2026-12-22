@@ -74,6 +74,10 @@ th:first-child,td:first-child{text-align:left}
 .zone{min-height:130px}
 .zone .names button{font-size:19px;padding:11px 16px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
 .zone .names button.dragging{position:relative;z-index:5;transition:none;box-shadow:0 12px 24px #0009;cursor:grabbing}
+#full{position:fixed;z-index:10;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:13px}
+#full[hidden]{display:none}
+#full .exit,#full.active .enter{display:none}
+#full.active .exit{display:inline}
 .stamp{position:absolute;top:16px;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font-size:46px;color:#fff;pointer-events:none}
 .stamp.yes{right:16px;background:#148a52;opacity:var(--yes,0)}
 .stamp.nope{left:16px;background:#d9363c;opacity:var(--nope,0)}

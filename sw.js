@@ -1,5 +1,5 @@
 /* Guarda la app para jugar sin conexión. Sube VERSION al cambiar cualquier archivo. */
-const VERSION = "tres-vueltas-v3";
+const VERSION = "tres-vueltas-v4";
 const FILES = [
   "./", "index.html", "manifest.webmanifest", "css/styles.css", "js/words.js", "js/app.js",
   "fonts/baloo-2-latin-700-normal.woff2", "fonts/baloo-2-latin-800-normal.woff2",

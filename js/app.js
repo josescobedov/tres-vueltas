@@ -350,6 +350,27 @@ function release(e){
 app.addEventListener("pointerup", release);
 app.addEventListener("pointercancel", release);
 
+/* Pantalla completa (Safari en iPhone no la permite: allí no sale el botón) */
+const full = document.getElementById("full"), root = document.documentElement;
+const enterFull = root.requestFullscreen || root.webkitRequestFullscreen;
+const inFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+if (enterFull) {
+  full.hidden = false;
+  full.addEventListener("click", () => {
+    try {
+      const p = inFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : enterFull.call(root);
+      if (p) p.catch(() => {});
+    } catch (e) {}
+  });
+  const sync = () => {
+    full.classList.toggle("active", inFull());
+    full.setAttribute("aria-label", inFull() ? "Salir de pantalla completa" : "Pantalla completa");
+    full.title = full.getAttribute("aria-label");
+  };
+  document.addEventListener("fullscreenchange", sync);
+  document.addEventListener("webkitfullscreenchange", sync);
+}
+
 const actions = {
   install,
   home, rules, setup, next, mix, start:newGame, count, pause, confirm:confirmTurn,
