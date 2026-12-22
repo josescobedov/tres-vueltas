@@ -46,7 +46,7 @@ En el turno aparecen la ronda y quién juega a la izquierda, el reloj en el cent
 - Partidas de 20, 30, 40 o 60 cartas.
 - Nombres de jugadores opcionales, guardados para la siguiente partida. Los guardados se activan con un toque, se pueden añadir nuevos escribiéndolos y después se reparten arrastrándolos a un equipo (o tocándolos), o con el botón «Mezclar».
 
-La partida y los ajustes se guardan solo en el navegador del dispositivo.
+La partida y los ajustes se guardan solo en el navegador del dispositivo. Si una partida queda a medias, el inicio ofrece continuarla o empezar otra; un turno interrumpido se recupera en pausa.
 
 ## Desarrollo
 

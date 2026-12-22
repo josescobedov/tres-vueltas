@@ -85,8 +85,12 @@ function home(){
     <div class="logo" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div>
     <h1 class="title center">Tres<span>Vueltas</span></h1>
     <p class="mute center">Adivinad las mismas cartas describiendo, con una palabra y con mímica. Un móvil, dos equipos.</p>
-    ${S.game ? `<button class="big go" data-a="resume">Seguir la partida</button>` : ""}
-    <button class="big ${S.game?"":"go"}" data-a="setup">Partida nueva</button>
+    ${S.game ? `<div class="saved">
+      <h3>Tienes una partida a medias</h3>
+      <p class="mute">Ronda ${S.game.round+1} de ${roundsTotal()}. ${TEAMS.map((n,t)=>n.replace("Equipo ","")+" "+S.game.score[t].reduce((x,y)=>x+y,0)).join(", ")}.</p>
+      <button class="big go" data-a="resume">Continuar partida</button>
+      <button class="big" data-a="setup">Nueva partida</button>
+    </div>` : `<button class="big go" data-a="setup">Partida nueva</button>`}
     <button data-a="rules">Reglas</button>
     ${canInstall()?`<button data-a="install">Instalar app</button>`:""}
     <button data-a="sound">Sonido: ${S.sound?"activado":"desactivado"}</button>
@@ -255,8 +259,12 @@ function startTurn(){
   turn={left:(g.carry||g.secs)*1000, end:0, seen:{}, last:99, paused:false};
   turn.end=Date.now()+turn.left;
   g.carry=0;
-  beep([440,660,880]); play();
+  saveTurn(); beep([440,660,880]); play();
   clearInterval(timer); timer=setInterval(tick,100);
+}
+function saveTurn(){
+  S.game.live = { seen:turn.seen, left:Math.max(0, turn.paused ? turn.left : turn.end-Date.now()) };
+  save();
 }
 function secsLeft(){ return Math.max(0, Math.ceil((turn.paused?turn.left:turn.end-Date.now())/1000)); }
 const ringPct = () => Math.min(100, Math.max(0, (turn.end-Date.now())/(S.game.secs*10)));
@@ -287,7 +295,10 @@ function tick(){
 }
 function pause(){
   if (!turn || turn.paused || view!=="play") return;
-  turn.left=Math.max(0,turn.end-Date.now()); turn.paused=true; view="pause";
+  turn.left=Math.max(0,turn.end-Date.now()); turn.paused=true; saveTurn(); showPause();
+}
+function showPause(){
+  view="pause";
   render(`<div class="grow center"><h2>Pausa</h2><p>La carta está oculta.</p><button class="big go" data-a="unpause">Continuar</button></div>`);
 }
 /* aviso breve junto al reloj; va fuera de #app para que no lo borre el redibujado */
@@ -310,7 +321,7 @@ function answer(hit){
     turn.seen[w]=turn.seen[w]||false; g.queue.push(w); beep([200],.18,"sawtooth"); buzz([30,40,30]);
     if (g.round===0 && g.penalty) turn.end-=5000;
   }
-  if (!g.queue.length || secsLeft()<=0) endTurn(); else play();
+  if (!g.queue.length || secsLeft()<=0) endTurn(); else { saveTurn(); play(); }
 }
 function endTurn(){
   clearInterval(timer);
@@ -318,6 +329,7 @@ function endTurn(){
   turn.left=Math.max(0,turn.end-Date.now());
   if (g.queue.length && !(g.queue[0] in turn.seen)) turn.seen[g.queue[0]]=false;
   g.pending={seen:turn.seen, spare:Math.floor(turn.left/1000)};
+  delete g.live;
   turn=null; save();
   beep([660,440,220],.25); buzz(300);
   review();
@@ -463,7 +475,14 @@ if (window.screen.orientation && screen.orientation.lock && window.matchMedia &&
 const actions = {
   install,
   home, rules, setup, next, mix, start:newGame, count, pause, confirm:confirmTurn,
-  resume:()=>S.game.pending?review():lobby(),
+  resume:()=>{
+    const g=S.game;
+    if (g.pending) return review();
+    if (!g.live) return lobby();
+    turn={ left:g.live.left, end:0, seen:g.live.seen, last:99, paused:true };
+    clearInterval(timer); timer=setInterval(tick,100);
+    showPause();
+  },
   sound:()=>{ S.sound=!S.sound; save(); home(); },
   unpause:()=>{ turn.paused=false; turn.end=Date.now()+turn.left; awake(); play(); },
   hit:()=>answer(true), pass:()=>answer(false),

@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
-function load() {
+function load(stored) {
   const errors = [];
   const virtualConsole = new VirtualConsole().on("jsdomError", e => errors.push(e.message));
   const html = read("index.html").replace(/<script src="([^"]+)"><\/script>/g, (_, f) => `<script>${read(f)}</script>`);
@@ -16,6 +16,7 @@ function load() {
     beforeParse(w) {
       let now = 0;
       const timers = [];
+      if (stored) w.localStorage.setItem("tresvueltas.v1", stored);
       w.scrollTo = () => {};
       w.Date.now = () => now;
       w.setInterval = (fn, ms) => { const t = { fn, ms, next: now + ms }; timers.push(t); return t; };
@@ -145,5 +146,25 @@ test("la revisión anuncia quién va y el final muestra nombres y revancha", () 
   click("start");
   assert.equal(get("S.game.players.flat().length"), 4);
   assert.equal(get("S.game.round"), 0);
+  assert.deepEqual(errors, []);
+});
+
+test("una partida a medias se puede continuar, también a mitad de turno", () => {
+  const first = load();
+  first.click("setup"); first.click("next");
+  first.click("count"); first.w.advance(3100);
+  first.w.advance(10000); first.click("hit");
+  const stored = first.w.localStorage.getItem("tresvueltas.v1");
+
+  /* se abre la app de nuevo con lo que quedó guardado */
+  const { w, $, click, errors, get } = load(stored);
+  assert.match(w.document.body.textContent, /partida a medias/);
+  assert.ok($("setup"), "se puede empezar otra");
+  click("resume"); click("unpause");
+  assert.equal(get("S.game.queue.length"), 39);
+  const left = Number(w.document.getElementById("clock").textContent);
+  assert.ok(left >= 29 && left <= 30, "quedan " + left);
+  w.advance(31000);
+  assert.equal(w.document.querySelectorAll(".slip.yes").length, 1);
   assert.deepEqual(errors, []);
 });
