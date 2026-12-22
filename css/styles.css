@@ -152,4 +152,56 @@ main[data-view="lobby"]{max-width:900px}
   .lobby .big{font-size:19px;padding:9px}
   .lobby .link{margin-top:0;padding:2px}
 }
+/* revisión: marcador del turno a un lado y papeles al otro */
+main[data-view="review"]{max-width:1200px}
+.review{flex:1;display:flex;flex-direction:column;gap:16px}
+.total{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:24px;padding:14px;color:var(--dark);background:var(--a);text-align:center}
+.review.t1 .total{background:var(--b)}
+.total strong{font:800 clamp(72px,18vh,170px)/1 var(--head)}
+.total span{font:800 24px var(--head)}
+.total small{font-weight:800;font-size:16px}
+.sheet{display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0}
+.slips{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+@media (orientation:landscape){
+  .review{display:grid;grid-template-columns:minmax(180px,1fr) 3fr;align-items:stretch}
+  .total{position:sticky;top:62px;align-self:start;min-height:calc(100vh - 110px);min-height:calc(100dvh - 110px)}
+}
+@media (orientation:landscape) and (max-height:500px){
+  .total{min-height:calc(100dvh - 90px)}
+  .slip{min-height:92px;padding:12px 8px 6px;gap:4px}
+}
+@media (orientation:portrait){
+  .total{flex-direction:row;align-items:baseline;gap:10px;padding:6px 14px}
+  .total strong{font-size:56px}
+  .slip{min-height:96px;padding:12px 8px 8px;gap:6px}
+}
+/* final: la pantalla toma el color del equipo ganador */
+body:has(.final.t0){background:var(--a)}
+body:has(.final.t1){background:var(--b)}
+main[data-view="final"]{max-width:820px}
+.final{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;position:relative;z-index:1}
+.final.t0,.final.t1{color:var(--dark)}
+.final>p{font:800 22px var(--head)}
+.final h1{font-size:clamp(60px,min(18vw,17vh),160px);text-transform:uppercase}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;align-items:center}
+.result{background:var(--panel);color:var(--ink);border-radius:22px;padding:14px 10px;min-width:0}
+.result.won{background:var(--dark);padding:22px 10px;box-shadow:0 10px 24px #0005}
+.result strong{display:block;font:800 clamp(52px,12vh,100px)/1 var(--head)}
+.result span{font:800 20px var(--head)}
+.result.t0 span{color:var(--a)}.result.t1 span{color:var(--b)}
+.result p{font-weight:700;font-size:16px;margin-top:6px;overflow-wrap:anywhere}
+.final .rematch{width:min(100%,420px);background:var(--dark);color:var(--ink)}
+.final.tie .rematch{background:var(--a);color:var(--dark)}
+.final .links{width:100%}
+.final.t0 .link,.final.t1 .link{color:var(--dark)}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.confetti i{position:absolute;width:10px;height:17px;transform:rotate(var(--r));animation:fall 1.3s ease-out both}
+@keyframes fall{from{transform:translateY(-60vh) rotate(0);opacity:0}}
+@media (orientation:landscape) and (max-height:500px){
+  main[data-view="final"]{padding-top:8px;padding-bottom:8px}
+  .final{gap:4px}.final>p{font-size:15px}.final h1{font-size:44px}
+  .results{max-width:520px}
+  .result,.result.won{padding:6px}.result strong{font-size:38px}.result span{font-size:15px}.result p{font-size:13px;margin-top:0}
+  .final .big{font-size:18px;padding:8px}.final .link{margin-top:0;padding:2px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

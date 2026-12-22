@@ -322,12 +322,26 @@ function endTurn(){
   beep([660,440,220],.25); buzz(300);
   review();
 }
+/* qué pasará al confirmar, según las marcas actuales */
+function afterTurn(){
+  const g=S.game, {seen,spare}=g.pending;
+  const left = g.queue.filter(w=>!(w in seen)).length + Object.keys(seen).filter(w=>!seen[w]).length;
+  if (!left && g.round+1>=roundsTotal()) return "ver el resultado";
+  if (!left && spare>=5) return "sigues tú";
+  const t=1-g.team, p=g.players[t];
+  return "ahora va " + (p.length ? p[g.idx[t] % p.length] : TEAMS[t]);
+}
 function review(){
   view="review"; const g=S.game, seen=g.pending.seen, words=Object.keys(seen);
-  render(`<h2>Revisión del turno</h2>
-  <p class="mute">Toca un papel para cambiarlo. Aciertos: ${words.filter(w=>seen[w]).length}</p>
-  <div class="slips">${words.map(w=>`<button class="slip ${seen[w]?"yes":"nope"}" aria-pressed="${!!seen[w]}" data-a="flip" data-v="${esc(w)}"><span>${esc(w)}</span><b aria-label="${seen[w]?"acertada":"no acertada"}">${seen[w]?"✓":"✗"}</b></button>`).join("")}</div>
-  <button class="big go" data-a="confirm">Confirmar</button>`);
+  const hits=words.filter(w=>seen[w]).length;
+  render(`<div class="review t${g.team}">
+    <p class="total"><strong>${hits}</strong><span>${hits===1?"acierto":"aciertos"}</span><small>${esc(playerName())}</small></p>
+    <div class="sheet">
+      <div class="slips">${words.map(w=>`<button class="slip ${seen[w]?"yes":"nope"}" aria-pressed="${!!seen[w]}" data-a="flip" data-v="${esc(w)}"><span>${esc(w)}</span><b aria-label="${seen[w]?"acertada":"no acertada"}">${seen[w]?"✓":"✗"}</b></button>`).join("")}</div>
+      <p class="mute center">Toca un papel para cambiarlo</p>
+      <button class="big go" data-a="confirm">Confirmar · ${esc(afterTurn())}</button>
+    </div>
+  </div>`);
 }
 function confirmTurn(){
   const g=S.game, {seen,spare}=g.pending;
@@ -351,13 +365,23 @@ function scoreTable(){
   return `<table><tr><th>Equipo</th>${r.map(i=>`<th>R${i+1}</th>`).join("")}<th>Total</th></tr>
   ${[0,1].map(t=>`<tr><td>${TEAMS[t]}</td>${r.map(i=>`<td>${g.score[t][i]}</td>`).join("")}<td><strong>${g.score[t].reduce((a,b)=>a+b,0)}</strong></td></tr>`).join("")}</table>`;
 }
+function confetti(){
+  const colors=["#fff8ec","#ff5d8f","#4fd1ff","#2fd687","#ffd23f"];
+  return `<div class="confetti" aria-hidden="true">${Array.from({length:48},(_,i)=>`<i style="left:${(i*37)%100}%;top:${(i*53)%96}%;background:${colors[i%colors.length]};--r:${(i*47)%360}deg;animation-delay:${(i%12)*.06}s"></i>`).join("")}</div>`;
+}
 function final(){
   view="final";
-  const [a,b]=S.game.score.map(s=>s.reduce((x,y)=>x+y,0));
-  const table=scoreTable();
+  const g=S.game;
+  const total=g.score.map(s=>s.reduce((x,y)=>x+y,0));
+  const [a,b]=total, win = a===b ? -1 : a>b ? 0 : 1;
+  const box = t => `<div class="result t${t}${t===win?" won":""}"><strong>${total[t]}</strong><span>${TEAMS[t].replace("Equipo ","")}</span>${g.players[t].length?`<p>${g.players[t].map(esc).join(" · ")}</p>`:""}</div>`;
   S.game=null; save(); beep([523,659,784,1046],.18);
-  render(`<div class="grow center"><div style="font-size:90px;line-height:1" aria-hidden="true">${a===b?"🤝":"🏆"}</div><h1>${a===b?"Empate":"Gana el<br>"+TEAMS[a>b?0:1]}</h1>${table}
-  <button class="big go" data-a="setup">Otra partida</button><button data-a="home">Inicio</button></div>`);
+  render(`${confetti()}<div class="final ${win<0?"tie":"t"+win}">
+    ${win<0 ? `<h1>Empate</h1>` : `<p>Gana el equipo</p><h1>${TEAMS[win].replace("Equipo ","")}</h1>`}
+    <div class="results">${box(0)}${box(1)}</div>
+    <button class="big rematch" data-a="start">Revancha</button>
+    <div class="row links"><button class="link" data-a="setup">Cambiar equipos o categorías</button><button class="link" data-a="home">Inicio</button></div>
+  </div>`);
 }
 
 /* Instalación como app (PWA) */

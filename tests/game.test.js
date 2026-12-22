@@ -129,3 +129,21 @@ test("penalización, cambio de turno, tiempo sobrante y final", () => {
   assert.match(w.document.body.textContent, /Gana|Empate/);
   assert.deepEqual(errors, []);
 });
+
+test("la revisión anuncia quién va y el final muestra nombres y revancha", () => {
+  const { w, click, errors, get } = load();
+  click("setup");
+  w.document.getElementById("newname").value = "Ana, Luis, Eva, Juan";
+  click("addname"); click("next"); click("start");
+  click("count"); w.advance(3100); w.advance(400); click("hit"); w.advance(41000);
+  assert.equal(w.document.querySelector(".total strong").textContent, "1");
+  const next = get("S.game.players[1][0]");
+  assert.ok(w.document.querySelector('[data-a="confirm"]').textContent.includes("ahora va " + next));
+  get("S.game.score = [[5,5,5,0],[1,1,1,0]]; final()");
+  assert.equal(w.document.querySelector(".final h1").textContent, "Limón");
+  for (const n of ["Ana", "Luis", "Eva", "Juan"]) assert.ok(w.document.querySelector(".results").textContent.includes(n));
+  click("start");
+  assert.equal(get("S.game.players.flat().length"), 4);
+  assert.equal(get("S.game.round"), 0);
+  assert.deepEqual(errors, []);
+});
