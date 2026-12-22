@@ -1,0 +1,12 @@
+{
+  "name": "tres-vueltas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Juego de fiesta por equipos para un solo móvil (PWA)",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "start": "npx --yes serve -l 8080 ."
+  },
+  "devDependencies": { "jsdom": "^26.1.0" }
+}

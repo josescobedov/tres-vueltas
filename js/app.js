@@ -1,0 +1,271 @@
+"use strict";
+const RULES = [
+  ["Describe","Di lo que quieras, menos las palabras de la carta."],
+  ["Una palabra","Una sola palabra por carta y una sola respuesta."],
+  ["Mímica","Gestos y sonidos, sin hablar."],
+  ["Estatua","Una sola postura, sin moverte ni hacer ruido."]
+];
+/* icono y color de cada categoría, y de cada ronda */
+const LOOK = {"Animales":["🦒","#ffb04a"],"Comida":["🍕","#ff7a6b"],"Cine y series":["🎬","#c79bff"],"Famosos":["🌟","#ffd23f"],"Objetos":["🔦","#6fe0d0"],"Profesiones":["🧑‍🚒","#7fb4ff"],"Acciones":["🤸","#a5e65a"],"Lugares":["🗺️","#4fd1ff"],"Deporte":["⚽","#5ee6a0"],"Tecnología":["🤖","#a9b8ff"],"Fiesta":["🎉","#ff8ac4"],"Difícil":["🧠","#ff9f7a"],"Mis palabras":["✏️","#e8e0ff"]};
+const ROUND = [["💬","#ffd23f"],["☝️","#4fd1ff"],["🎭","#ff8ac4"],["🗿","#a5e65a"]];
+const catOf = w => catNames().find(c => S.cats.includes(c) && pool(c).includes(w)) || catNames().find(c => pool(c).includes(w)) || "Mis palabras";
+const TEAMS = ["Equipo Limón","Equipo Uva"];
+const KEY = "tresvueltas.v1";
+const app = document.getElementById("app");
+
+let S = {
+  cats:["Animales","Comida","Objetos"], secs:40, cards:40, penalty:true, statue:false, sound:true,
+  players:["",""], custom:"", used:[], game:null
+};
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+const list = s => s.split(/[\n,|]+/).map(x => x.trim()).filter(Boolean);
+const pool = name => list(name === "Mis palabras" ? S.custom : CATS[name] || "");
+const catNames = () => Object.keys(CATS).concat(list(S.custom).length ? ["Mis palabras"] : []);
+function shuffle(a){ for (let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* Sonidos sintetizados: no hay archivos de audio */
+let ac;
+function beep(freqs, dur=.12, type="triangle"){
+  if (!S.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    ac.resume();
+    freqs.forEach((f,i) => {
+      const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime+i*dur;
+      o.type=type; o.frequency.value=f;
+      g.gain.setValueAtTime(.22,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+dur);
+    });
+  } catch (e) {}
+}
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+let lock;
+async function awake(){ try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} }
+
+/* Partida */
+let timer = null, turn = null, tapAt = 0, view = "home";
+const roundsTotal = () => S.game.statue ? 4 : 3;
+
+function available(){ return [...new Set(S.cats.flatMap(pool))]; }
+function newGame(){
+  const all = available();
+  if (!all.length) return;
+  const used = new Set(S.used);
+  let fresh = shuffle(all.filter(w => !used.has(w)));
+  if (fresh.length < Math.min(S.cards, all.length)) {
+    S.used = S.used.filter(w => !all.includes(w));
+    fresh = fresh.concat(shuffle(all.filter(w => !fresh.includes(w))));
+  }
+  const deck = fresh.slice(0, S.cards);
+  S.used = S.used.concat(deck).slice(-900);
+  S.game = { deck, queue:shuffle(deck.slice()), round:0, team:0, idx:[0,0], carry:0,
+    score:[[0,0,0,0],[0,0,0,0]], players:S.players.map(list), statue:S.statue, secs:S.secs, penalty:S.penalty };
+  save(); lobby();
+}
+function playerName(){
+  const g=S.game, p=g.players[g.team];
+  return p.length ? p[g.idx[g.team] % p.length] : TEAMS[g.team];
+}
+
+function render(html){ app.innerHTML = html; window.scrollTo(0,0); }
+
+function home(){
+  view="home";
+  render(`<div class="grow">
+    <div class="logo" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div>
+    <h1 class="title center">Tres<span>Vueltas</span></h1>
+    <p class="mute center">Adivinad las mismas cartas describiendo, con una palabra y con mímica. Un móvil, dos equipos.</p>
+    ${S.game ? `<button class="big go" data-a="resume">Seguir la partida</button>` : ""}
+    <button class="big ${S.game?"":"go"}" data-a="setup">Partida nueva</button>
+    <button data-a="rules">Reglas</button>
+    ${canInstall()?`<button data-a="install">Instalar app</button>`:""}
+    <button data-a="sound">Sonido: ${S.sound?"activado":"desactivado"}</button>
+  </div>`);
+}
+function rules(){
+  view="rules";
+  render(`<h2>Reglas</h2>
+  <p>Gana el equipo que más cartas acierte sumando todas las rondas. Las cartas son las mismas en cada ronda, así que conviene memorizarlas.</p>
+  <p>En su turno, una persona coge el móvil y hace adivinar cartas a su equipo. Al acabar se revisan los aciertos y el móvil pasa al otro equipo.</p>
+  ${RULES.map((r,i)=>`<div><h3>Ronda ${i+1}: ${r[0]}${i==3?" (opcional)":""}</h3><p>${r[1]}</p></div>`).join("")}
+  <p class="mute">Si se terminan las cartas y te quedan 5 segundos o más, empiezas la ronda siguiente con ese tiempo.</p>
+  <button class="big go" data-a="home">Volver</button>`);
+}
+function setup(){
+  view="setup";
+  const n = available().length;
+  const opts = (key, vals) => `<div class="row">${vals.map(v=>`<button data-a="set" data-k="${key}" data-v="${v}" class="seg ${S[key]===v?"on":""}" aria-pressed="${S[key]===v}">${v}</button>`).join("")}</div>`;
+  render(`<h2>Categorías</h2>
+  <div class="row"><button data-a="all">Todas</button><button data-a="none">Ninguna</button></div>
+  <div class="grid">${catNames().map(c=>`<button style="--c:${LOOK[c][1]}" class="cat ${S.cats.includes(c)?"on":""}" aria-pressed="${S.cats.includes(c)}" data-a="cat" data-v="${esc(c)}"><b aria-hidden="true">${LOOK[c][0]}</b>${esc(c)}<small>${pool(c).length} palabras</small></button>`).join("")}</div>
+  <h3>Mis palabras</h3>
+  <textarea id="custom" placeholder="Separadas por comas o una por línea">${esc(S.custom)}</textarea>
+  <h3>Segundos por turno</h3>${opts("secs",[30,40,60,90])}
+  <h3>Cartas en la partida</h3>${opts("cards",[20,30,40,60])}
+  <label class="check"><input type="checkbox" id="penalty" ${S.penalty?"checked":""}>Pasar en la ronda 1 resta 5 segundos</label>
+  <label class="check"><input type="checkbox" id="statue" ${S.statue?"checked":""}>Añadir una cuarta ronda: Estatua</label>
+  ${[0,1].map(t=>`<div class="team t${t}"><strong>${TEAMS[t]}</strong><input id="p${t}" aria-label="Jugadores del ${TEAMS[t]}" placeholder="Nombres, separados por comas" value="${esc(S.players[t])}"></div>`).join("")}
+  <p class="mute">${n ? `${n} palabras disponibles. Entran ${Math.min(n,S.cards)} en la partida.` : "Elige al menos una categoría."}</p>
+  <button class="big go" data-a="start" ${n?"":"disabled style=opacity:.4"}>Empezar</button>
+  <button data-a="home">Volver</button>`);
+}
+function lobby(){
+  view="lobby"; const g=S.game;
+  render(`<div class="grow center">
+    <div class="hero" style="--c:${ROUND[g.round][1]}"><em aria-hidden="true">${ROUND[g.round][0]}</em>
+      <p><strong>Ronda ${g.round+1} de ${roundsTotal()}</strong></p><h1>${RULES[g.round][0]}</h1><p>${RULES[g.round][1]}</p></div>
+    <div class="team t${g.team}"><p>Coge el móvil</p><h2>${esc(playerName())}</h2><p>${TEAMS[g.team]}</p></div>
+    <p class="mute">Quedan ${g.queue.length} cartas. Tienes ${g.carry || g.secs} segundos.</p>
+    <button class="big go" data-a="count">Estoy listo</button>
+    ${scoreTable()}
+    <button data-a="home">Salir al inicio</button>
+  </div>`);
+}
+function count(){
+  view="count"; awake();
+  let n=3;
+  const show=()=>{ render(`<div class="grow center"><div class="count">${n}</div></div>`); beep([520]); };
+  show();
+  clearInterval(timer);
+  timer=setInterval(()=>{ if(--n>0) show(); else { clearInterval(timer); startTurn(); } },1000);
+}
+function startTurn(){
+  const g=S.game;
+  turn={left:(g.carry||g.secs)*1000, end:0, seen:{}, last:99, paused:false};
+  turn.end=Date.now()+turn.left;
+  g.carry=0;
+  beep([440,660,880]); play();
+  clearInterval(timer); timer=setInterval(tick,100);
+}
+function secsLeft(){ return Math.max(0, Math.ceil((turn.paused?turn.left:turn.end-Date.now())/1000)); }
+const ringPct = () => Math.min(100, Math.max(0, (turn.end-Date.now())/(S.game.secs*10)));
+function play(){
+  view="play"; const g=S.game, s=secsLeft(), cat=catOf(g.queue[0]);
+  render(`<div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
+  <p class="chip">${ROUND[g.round][0]} ${RULES[g.round][0]}, quedan ${g.queue.length}</p>
+  <div class="grow"><div class="word" style="--c:${LOOK[cat][1]}"><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small></div></div>
+  <div class="row"><button class="big no" data-a="pass">Pasar${g.round===0&&g.penalty?" (-5 s)":""}</button><button class="big ok" data-a="hit">Acierto</button></div>
+  <button data-a="pause">Pausa</button>`);
+}
+function tick(){
+  if (!turn || turn.paused) return;
+  const s=secsLeft(), el=document.getElementById("clock");
+  if (el){ el.textContent=s; el.classList.toggle("low",s<=5); el.style.setProperty("--p",ringPct()); }
+  if (s<=5 && s>0 && s!==turn.last){ beep([990],.08,"square"); turn.last=s; }
+  if (s<=0) endTurn();
+}
+function pause(){
+  if (!turn || turn.paused || view!=="play") return;
+  turn.left=Math.max(0,turn.end-Date.now()); turn.paused=true; view="pause";
+  render(`<div class="grow center"><h2>Pausa</h2><p>La carta está oculta.</p><button class="big go" data-a="unpause">Continuar</button></div>`);
+}
+function answer(hit){
+  if (Date.now()-tapAt<350) return; /* evita el doble toque */
+  tapAt=Date.now();
+  const g=S.game, w=g.queue.shift();
+  if (hit){ turn.seen[w]=true; beep([660,990]); buzz(40); }
+  else {
+    turn.seen[w]=turn.seen[w]||false; g.queue.push(w); beep([200],.18,"sawtooth"); buzz([30,40,30]);
+    if (g.round===0 && g.penalty) turn.end-=5000;
+  }
+  if (!g.queue.length || secsLeft()<=0) endTurn(); else play();
+}
+function endTurn(){
+  clearInterval(timer);
+  const g=S.game;
+  turn.left=Math.max(0,turn.end-Date.now());
+  if (g.queue.length && !(g.queue[0] in turn.seen)) turn.seen[g.queue[0]]=false;
+  g.pending={seen:turn.seen, spare:Math.floor(turn.left/1000)};
+  turn=null; save();
+  beep([660,440,220],.25); buzz(300);
+  review();
+}
+function review(){
+  view="review"; const g=S.game, seen=g.pending.seen, words=Object.keys(seen);
+  render(`<h2>Revisión del turno</h2>
+  <p class="mute">Toca una carta para cambiar entre ✓ y ✗. Aciertos: ${words.filter(w=>seen[w]).length}</p>
+  ${words.map(w=>`<button class="item ${seen[w]?"ok":"no"}" aria-pressed="${!!seen[w]}" data-a="flip" data-v="${esc(w)}"><span>${esc(w)}</span><span class="mark" aria-label="${seen[w]?"acertada":"no acertada"}">${seen[w]?"✓":"✗"}</span></button>`).join("")}
+  <button class="big go" data-a="confirm">Confirmar</button>`);
+}
+function confirmTurn(){
+  const g=S.game, {seen,spare}=g.pending;
+  const hits=Object.keys(seen).filter(w=>seen[w]);
+  g.score[g.team][g.round]+=hits.length;
+  const rest=g.queue.filter(w=>!(w in seen));
+  g.queue=shuffle(rest.concat(Object.keys(seen).filter(w=>!seen[w])));
+  delete g.pending;
+  const nextPlayer=()=>{ g.idx[g.team]++; g.team=1-g.team; };
+  if (g.queue.length){ nextPlayer(); }
+  else {
+    g.round++;
+    if (g.round>=roundsTotal()){ save(); return final(); }
+    g.queue=shuffle(g.deck.slice());
+    if (spare>=5) g.carry=spare; else nextPlayer();
+  }
+  save(); lobby();
+}
+function scoreTable(){
+  const g=S.game, r=[...Array(roundsTotal()).keys()];
+  return `<table><tr><th>Equipo</th>${r.map(i=>`<th>R${i+1}</th>`).join("")}<th>Total</th></tr>
+  ${[0,1].map(t=>`<tr><td>${TEAMS[t]}</td>${r.map(i=>`<td>${g.score[t][i]}</td>`).join("")}<td><strong>${g.score[t].reduce((a,b)=>a+b,0)}</strong></td></tr>`).join("")}</table>`;
+}
+function final(){
+  view="final";
+  const [a,b]=S.game.score.map(s=>s.reduce((x,y)=>x+y,0));
+  const table=scoreTable();
+  S.game=null; save(); beep([523,659,784,1046],.18);
+  render(`<div class="grow center"><div style="font-size:90px;line-height:1" aria-hidden="true">${a===b?"🤝":"🏆"}</div><h1>${a===b?"Empate":"Gana el<br>"+TEAMS[a>b?0:1]}</h1>${table}
+  <button class="big go" data-a="setup">Otra partida</button><button data-a="home">Inicio</button></div>`);
+}
+
+/* Instalación como app (PWA) */
+let installEvent = null;
+const isApp = () => window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const canInstall = () => !isApp() && (installEvent !== null || /iphone|ipad/i.test(navigator.userAgent));
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; if (view === "home") home(); });
+window.addEventListener("appinstalled", () => { installEvent = null; if (view === "home") home(); });
+function install(){
+  if (installEvent){ installEvent.prompt(); installEvent = null; home(); return; }
+  view="install";
+  render(`<div class="grow"><h2>Instalar en iPhone o iPad</h2><p>En Safari, pulsa Compartir y después «Añadir a pantalla de inicio».</p><button class="big go" data-a="home">Volver</button></div>`);
+}
+
+const actions = {
+  install,
+  home, rules, setup, start:newGame, count, pause, confirm:confirmTurn,
+  resume:()=>S.game.pending?review():lobby(),
+  sound:()=>{ S.sound=!S.sound; save(); home(); },
+  unpause:()=>{ turn.paused=false; turn.end=Date.now()+turn.left; awake(); play(); },
+  hit:()=>answer(true), pass:()=>answer(false),
+  flip:v=>{ const p=S.game.pending; p.seen[v]=!p.seen[v]; save(); const y=window.scrollY; review(); window.scrollTo(0,y); }
+};
+function keepScroll(){ const y=window.scrollY; save(); setup(); window.scrollTo(0,y); }
+app.addEventListener("click", e => {
+  const b=e.target.closest("button"); if(!b) return;
+  const {a,v,k}=b.dataset;
+  if (a==="cat"){ S.cats=S.cats.includes(v)?S.cats.filter(c=>c!==v):S.cats.concat(v); keepScroll(); }
+  else if (a==="all"){ S.cats=catNames(); keepScroll(); }
+  else if (a==="none"){ S.cats=[]; keepScroll(); }
+  else if (a==="set"){ S[k]=Number(v); keepScroll(); }
+  else actions[a](v);
+});
+app.addEventListener("input", e => {
+  const t=e.target;
+  if (t.id==="custom") S.custom=t.value;
+  else if (t.id==="p0"||t.id==="p1") S.players[+t.id[1]]=t.value;
+  else if (t.type==="checkbox") S[t.id]=t.checked;
+  save();
+});
+app.addEventListener("change", e => {
+  if (e.target.id!=="custom") return;
+  if (list(S.custom).length && !S.cats.includes("Mis palabras")) S.cats.push("Mis palabras");
+  if (!list(S.custom).length) S.cats=S.cats.filter(c=>c!=="Mis palabras");
+  /* se redibuja después del clic que haya quitado el foco */
+  setTimeout(()=>{ if(view==="setup") keepScroll(); },250);
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+home();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
