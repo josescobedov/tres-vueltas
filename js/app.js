@@ -257,23 +257,26 @@ function secsLeft(){ return Math.max(0, Math.ceil((turn.paused?turn.left:turn.en
 const ringPct = () => Math.min(100, Math.max(0, (turn.end-Date.now())/(S.game.secs*10)));
 function play(){
   view="play"; const g=S.game, s=secsLeft(), cat=catOf(g.queue[0]);
-  render(`<div class="timebar"><i id="bar" style="width:${ringPct()}%"></i></div>
-  <div class="top">
-    <button class="pausebtn" data-a="pause" aria-label="Pausa" title="Pausa"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+  render(`<div class="top">
+    <p class="who"><small>Ronda ${g.round+1} · ${RULES[g.round][0]}</small><strong>${esc(playerName())}</strong></p>
     <div id="clock" class="clock ${s<=5?"low":""}" style="--p:${ringPct()}">${s}</div>
-    <p class="chip">Quedan ${g.queue.length}</p>
+    <p class="left"><small>Cartas restantes</small><strong>x${g.queue.length}</strong></p>
   </div>
-  <div class="word" style="--c:${LOOK[cat][1]}">
-    <div class="face"><p class="roundname">${ROUND[g.round][0]} ${RULES[g.round][0]}</p><em aria-hidden="true">${LOOK[cat][0]}</em><span>${esc(g.queue[0])}</span><small>${esc(cat)}</small></div>
-    <button class="act no" data-a="pass"><b aria-hidden="true">✗</b>Pasar${g.round===0&&g.penalty?"<i>-5 s</i>":""}</button>
-    <button class="act ok" data-a="hit"><b aria-hidden="true">✓</b>Acierto</button>
-    <b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b>
-  </div>`);
+  <div class="board">
+    <div class="word" style="--c:${LOOK[cat][1]}">
+      <i class="corner tl" aria-hidden="true">${LOOK[cat][0]}</i><i class="corner br" aria-hidden="true">${LOOK[cat][0]}</i>
+      <span>${esc(g.queue[0])}</span><small>${esc(cat)}</small>
+      <b class="stamp yes" aria-hidden="true">✓</b><b class="stamp nope" aria-hidden="true">✗</b>
+    </div>
+    <button class="tab no" data-a="pass" aria-label="Pasar"><b aria-hidden="true">✗</b>${g.round===0&&g.penalty?"<i>-5 s</i>":""}</button>
+    <button class="tab ok" data-a="hit" aria-label="Acierto"><b aria-hidden="true">✓</b></button>
+  </div>
+  <button class="pausebtn" data-a="pause">Pausa</button>`);
 }
 function tick(){
   if (!turn || turn.paused) return;
   const s=secsLeft(), el=document.getElementById("clock");
-  if (el){ el.textContent=s; el.classList.toggle("low",s<=5); el.style.setProperty("--p",ringPct()); document.getElementById("bar").style.width=ringPct()+"%"; }
+  if (el){ el.textContent=s; el.classList.toggle("low",s<=5); el.style.setProperty("--p",ringPct()); }
   if (s<=5 && s>0 && s!==turn.last){ beep([990],.08,"square"); turn.last=s; }
   if (s<=0) endTurn();
 }

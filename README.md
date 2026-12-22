@@ -28,7 +28,7 @@ Dos equipos, un móvil. Las mismas cartas se usan en todas las rondas.
 | 3. Mímica | Gestos y sonidos, sin hablar | Sin penalización |
 | 4. Estatua (opcional) | Una sola postura, sin moverse | Sin penalización |
 
-En el turno la carta ocupa casi toda la pantalla, con el tiempo y las cartas que quedan arriba y los botones dentro de ella (a los lados en horizontal, abajo en vertical). Se pueden usar los botones o deslizar la carta: **derecha es acierto e izquierda es pasar**. Al final se revisan las cartas, una en cada papel, y se toca para cambiar entre ✓ y ✗. Si se acaban las cartas y quedan 5 segundos o más, la misma persona empieza la ronda siguiente con ese tiempo. Gana el equipo con más aciertos en total.
+En el turno aparecen la ronda y quién juega a la izquierda, el reloj en el centro, las cartas restantes a la derecha y dos pestañas ✗ y ✓ en los bordes. Se pueden usar los botones o deslizar la carta: **derecha es acierto e izquierda es pasar**. Al final se revisan las cartas, una en cada papel, y se toca para cambiar entre ✓ y ✗. Si se acaban las cartas y quedan 5 segundos o más, la misma persona empieza la ronda siguiente con ese tiempo. Gana el equipo con más aciertos en total.
 
 ## Opciones
 
