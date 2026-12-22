@@ -131,7 +131,8 @@ function playersHtml(){
   const playing = roster();
   return `<p class="mute">${erasing ? "Toca un nombre para borrarlo." : playing.length ? `Juegan ${playing.length}. Toca un nombre para ponerlo o quitarlo.` : S.names.length ? "Toca los nombres de quienes juegan." : "Escribe los nombres, o sigue sin ellos."}</p>
   <div class="names">${S.names.map(n=>`<button data-a="name" data-v="${esc(n)}" class="${erasing?"erase":playing.includes(n)?"sel":""}" aria-pressed="${playing.includes(n)}">${erasing?"✗ ":playing.includes(n)?"✓ ":""}${esc(n)}</button>`).join("")}</div>
-  ${S.names.length?`<button class="link" data-a="erase">${erasing?"Terminar de borrar":"Borrar nombres guardados"}</button>`:""}`;
+  ${removed?`<button class="link" data-a="undo">Deshacer: recuperar a ${esc(removed.name)}</button>`:""}
+  ${S.names.length?`<p class="mute">Para borrar un nombre, arrástralo a la papelera.</p><button class="link" data-a="erase">${erasing?"Terminar de borrar":"Borrar nombres guardados"}</button>`:""}`;
 }
 function refreshPlayers(){
   save();
@@ -152,8 +153,70 @@ function addNames(){
   refreshPlayers();
 }
 function toggleName(n){
-  if (erasing){ S.names = S.names.filter(x => x !== n); S.roster = roster().filter(x => x !== n).join(", "); }
+  if (erasing) removeName(n);
   else S.roster = (roster().includes(n) ? roster().filter(x => x !== n) : roster().concat(n)).join(", ");
+  refreshPlayers();
+}
+
+function removeName(n){
+  S.names = S.names.filter(x => x !== n);
+  S.roster = roster().filter(x => x !== n).join(", ");
+}
+
+/* Arrastrar un nombre guardado a la papelera lo borra. Un toque sigue poniéndolo o quitándolo. */
+let held = null, swallowClick = false, removed = null;
+const overTrash = e => {
+  const t = document.getElementById("trash");
+  if (!t) return false;
+  const r = t.getBoundingClientRect();
+  return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+};
+app.addEventListener("pointerdown", e => {
+  const el = e.target.closest('#players [data-a="name"]');
+  if (!el || held) return;
+  held = { el, id:e.pointerId, x:e.clientX, y:e.clientY, moved:false };
+  try { el.setPointerCapture(e.pointerId); } catch (x) {}
+});
+app.addEventListener("pointermove", e => {
+  if (!held || e.pointerId !== held.id) return;
+  const dx=e.clientX-held.x, dy=e.clientY-held.y;
+  if (!held.moved){
+    if (Math.hypot(dx,dy) < 10) return;
+    held.moved = true;
+    held.el.classList.add("dragging");
+    const bin = document.createElement("div");
+    bin.id = "trash";
+    bin.textContent = "🗑️ Suelta aquí para borrar";
+    document.body.appendChild(bin);
+  }
+  held.el.style.transform = `translate(${dx}px,${dy}px) rotate(-4deg)`;
+  document.getElementById("trash").classList.toggle("over", overTrash(e));
+});
+function letGo(e){
+  if (!held || e.pointerId !== held.id) return;
+  const { el, moved } = held;
+  held = null;
+  if (!moved) return; /* un toque lo gestiona el clic */
+  const bin = e.type === "pointerup" && overTrash(e);
+  document.getElementById("trash").remove();
+  el.style.transform = "";
+  el.classList.remove("dragging");
+  /* el clic que sigue a un arrastre no debe activar el nombre */
+  swallowClick = true; setTimeout(() => swallowClick = false, 0);
+  if (!bin) return;
+  const name = el.dataset.v;
+  removed = { name, playing: roster().includes(name), at: S.names.indexOf(name) };
+  removeName(name);
+  buzz(40); beep([200],.15,"sawtooth");
+  refreshPlayers();
+}
+app.addEventListener("pointerup", letGo);
+app.addEventListener("pointercancel", letGo);
+function undoRemove(){
+  if (!removed) return;
+  S.names.splice(removed.at, 0, removed.name);
+  if (removed.playing) S.roster = roster().concat(removed.name).join(", ");
+  removed = null;
   refreshPlayers();
 }
 
@@ -490,7 +553,7 @@ const actions = {
 };
 function keepScroll(){ const y=window.scrollY; save(); setup(); window.scrollTo(0,y); }
 app.addEventListener("click", e => {
-  const b=e.target.closest("button"); if(!b) return;
+  const b=e.target.closest("button"); if(!b || swallowClick) return;
   const {a,v,k}=b.dataset;
   if (a==="cat"){ S.cats=S.cats.includes(v)?S.cats.filter(c=>c!==v):S.cats.concat(v); keepScroll(); }
   else if (a==="all"){ S.cats=catNames(); keepScroll(); }
@@ -498,6 +561,7 @@ app.addEventListener("click", e => {
   else if (a==="set"){ S[k]=Number(v); keepScroll(); }
   else if (a==="name") toggleName(v);
   else if (a==="addname") addNames();
+  else if (a==="undo") undoRemove();
   else if (a==="erase"){ erasing=!erasing; refreshPlayers(); }
   else if (a==="move"){ moveTo(v, S.teams[0].includes(v) ? 1 : 0); }
   else actions[a](v);
