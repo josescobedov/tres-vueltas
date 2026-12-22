@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
 
-function load(stored) {
+function load(stored, setupWindow) {
   const errors = [];
   const virtualConsole = new VirtualConsole().on("jsdomError", e => errors.push(e.message));
   const html = read("index.html").replace(/<script src="([^"]+)"><\/script>/g, (_, f) => `<script>${read(f)}</script>`);
@@ -17,6 +17,7 @@ function load(stored) {
       let now = 0;
       const timers = [];
       if (stored) w.localStorage.setItem("tresvueltas.v1", stored);
+      if (setupWindow) setupWindow(w);
       w.scrollTo = () => {};
       w.Date.now = () => now;
       w.setInterval = (fn, ms) => { const t = { fn, ms, next: now + ms }; timers.push(t); return t; };
@@ -160,11 +161,49 @@ test("una partida a medias se puede continuar, también a mitad de turno", () =>
   const { w, $, click, errors, get } = load(stored);
   assert.match(w.document.body.textContent, /partida a medias/);
   assert.ok($("setup"), "se puede empezar otra");
-  click("resume"); click("unpause");
+  click("resume"); click("unpause"); w.advance(3100);
   assert.equal(get("S.game.queue.length"), 39);
   const left = Number(w.document.getElementById("clock").textContent);
   assert.ok(left >= 29 && left <= 30, "quedan " + left);
   w.advance(31000);
   assert.equal(w.document.querySelectorAll(".slip.yes").length, 1);
   assert.deepEqual(errors, []);
+});
+
+test("atrás pausa el turno, y la pausa permite salir y vuelve con cuenta atrás", () => {
+  const { w, $, click, errors, get } = load();
+  const back = () => w.dispatchEvent(new w.PopStateEvent("popstate"));
+  click("setup"); click("next");
+  click("count"); back();
+  assert.ok($("count"), "atrás cancela la cuenta atrás");
+  click("count"); w.advance(3100); w.advance(5000);
+  back();
+  assert.ok($("unpause"), "atrás en un turno pausa");
+  w.advance(20000); click("unpause"); w.advance(3100);
+  assert.equal(w.document.getElementById("clock").textContent, "35", "la pausa y la cuenta atrás no gastan tiempo");
+  click("pause"); click("home");
+  assert.ok($("resume"));
+  w.advance(60000);
+  assert.ok($("resume"), "fuera de la partida el reloj no corre");
+  click("resume"); click("unpause"); back();
+  assert.ok($("unpause"), "atrás en la cuenta atrás vuelve a la pausa");
+  click("home"); click("setup"); back();
+  assert.ok($("resume"), "atrás vuelve al inicio");
+  assert.equal(get("view"), "home");
+  assert.deepEqual(errors, []);
+});
+
+test("avisa cuando hay una versión nueva, pero no en la primera instalación", () => {
+  const fake = controller => w => {
+    const sw = new w.EventTarget();
+    sw.controller = controller;
+    sw.register = () => new Promise(() => {});
+    Object.defineProperty(w.navigator, "serviceWorker", { value: sw });
+  };
+  for (const [controller, shown] of [[{}, true], [null, false]]) {
+    const { w, $, errors } = load(null, fake(controller));
+    w.navigator.serviceWorker.dispatchEvent(new w.Event("controllerchange"));
+    assert.equal(!!$("reload"), shown);
+    assert.deepEqual(errors, []);
+  }
 });

@@ -46,7 +46,9 @@ En el turno aparecen la ronda y quién juega a la izquierda, el reloj en el cent
 - Partidas de 20, 30, 40 o 60 cartas.
 - Nombres de jugadores opcionales, guardados para la siguiente partida. Los guardados se activan con un toque, se borran arrastrándolos a la papelera, se pueden añadir nuevos escribiéndolos y después se reparten arrastrándolos a un equipo (o tocándolos), o con el botón «Mezclar».
 
-La partida y los ajustes se guardan solo en el navegador del dispositivo. Si una partida queda a medias, el inicio ofrece continuarla o empezar otra; un turno interrumpido se recupera en pausa.
+La partida y los ajustes se guardan solo en el navegador del dispositivo. Si una partida queda a medias, el inicio ofrece continuarla o empezar otra; un turno interrumpido se recupera en pausa. El gesto «atrás» de Android pausa el turno o vuelve a la pantalla anterior, y al salir de la pausa hay una cuenta atrás de 3 segundos.
+
+Cuando hay una versión nueva, el inicio muestra un botón para actualizar.
 
 ## Desarrollo
 

@@ -50,7 +50,7 @@ let lock;
 async function awake(){ try { lock = await navigator.wakeLock.request("screen"); } catch (e) {} }
 
 /* Partida */
-let timer = null, turn = null, tapAt = 0, view = "home";
+let timer = null, turn = null, tapAt = 0, view = "home", updated = false;
 const roundsTotal = () => S.game.statue ? 4 : 3;
 
 function available(){ return [...new Set(S.cats.flatMap(pool))]; }
@@ -85,6 +85,7 @@ function home(){
     <div class="logo" aria-hidden="true"><i>1</i><i>2</i><i>3</i></div>
     <h1 class="title center">Tres<span>Vueltas</span></h1>
     <p class="mute center">Adivinad las mismas cartas describiendo, con una palabra y con mímica. Un móvil, dos equipos.</p>
+    ${updated?`<button class="update" data-a="reload">Hay una versión nueva · Actualizar</button>`:""}
     ${S.game ? `<div class="saved">
       <h3>Tienes una partida a medias</h3>
       <p class="mute">Ronda ${S.game.round+1} de ${roundsTotal()}. ${TEAMS.map((n,t)=>n.replace("Equipo ","")+" "+S.game.score[t].reduce((x,y)=>x+y,0)).join(", ")}.</p>
@@ -309,14 +310,23 @@ function lobby(){
     <button class="link" data-a="home">Salir al inicio</button>
   </div>`);
 }
-function count(){
+function countdown(done){
   view="count"; awake();
   let n=3;
   const show=()=>{ render(`<div class="grow center"><div class="count">${n}</div></div>`); beep([520]); };
   show();
   clearInterval(timer);
-  timer=setInterval(()=>{ if(--n>0) show(); else { clearInterval(timer); startTurn(); } },1000);
+  timer=setInterval(()=>{ if(--n>0) show(); else { clearInterval(timer); done(); } },1000);
 }
+const count = () => countdown(startTurn);
+/* al salir de la pausa también hay cuenta atrás; el reloj sigue parado hasta que acaba */
+const unpause = () => countdown(() => {
+  turn.paused=false; turn.end=Date.now()+turn.left; play();
+  timer=setInterval(tick,100);
+});
+function cancelCount(){ clearInterval(timer); if (turn) showPause(); else lobby(); }
+/* salir a mitad de turno: ya está guardado, se recupera en pausa */
+function leave(){ clearInterval(timer); turn=null; home(); }
 function startTurn(){
   const g=S.game;
   turn={left:(g.carry||g.secs)*1000, end:0, seen:{}, last:99, paused:false};
@@ -362,7 +372,8 @@ function pause(){
 }
 function showPause(){
   view="pause";
-  render(`<div class="grow center"><h2>Pausa</h2><p>La carta está oculta.</p><button class="big go" data-a="unpause">Continuar</button></div>`);
+  render(`<div class="grow center"><h2>Pausa</h2><p>La carta está oculta.</p><button class="big go" data-a="unpause">Continuar</button>
+    <button data-a="home">Salir al inicio</button><p class="mute">Si sales, la partida se guarda.</p></div>`);
 }
 /* aviso breve junto al reloj; va fuera de #app para que no lo borre el redibujado */
 function flash(text, kind){
@@ -535,19 +546,32 @@ if (window.screen.orientation && screen.orientation.lock && window.matchMedia &&
   });
 }
 
+/* El gesto «atrás» de Android vuelve a la pantalla anterior en vez de cerrar la app.
+   Fuera del inicio hay siempre una entrada de más en el historial para recogerlo. */
+function guard(){ if (view !== "home" && !(history.state && history.state.tv)) history.pushState({tv:1}, ""); }
+function back(){
+  if (view === "play") pause();
+  else if (view === "count") cancelCount();
+  else if (view === "teams") setup();
+  else leave();
+}
+window.addEventListener("popstate", () => {
+  if (view === "home") return history.back(); /* en el inicio, atrás sale de la app */
+  back(); guard();
+});
+
 const actions = {
   install,
-  home, rules, setup, next, mix, start:newGame, count, pause, confirm:confirmTurn,
+  home:leave, rules, setup, next, mix, start:newGame, count, pause, unpause,
+  reload:()=>location.reload(), confirm:confirmTurn,
   resume:()=>{
     const g=S.game;
     if (g.pending) return review();
     if (!g.live) return lobby();
     turn={ left:g.live.left, end:0, seen:g.live.seen, last:99, paused:true };
-    clearInterval(timer); timer=setInterval(tick,100);
     showPause();
   },
   sound:()=>{ S.sound=!S.sound; save(); home(); },
-  unpause:()=>{ turn.paused=false; turn.end=Date.now()+turn.left; awake(); play(); },
   hit:()=>answer(true), pass:()=>answer(false),
   flip:v=>{ const p=S.game.pending; p.seen[v]=!p.seen[v]; save(); const y=window.scrollY; review(); window.scrollTo(0,y); }
 };
@@ -565,6 +589,7 @@ app.addEventListener("click", e => {
   else if (a==="erase"){ erasing=!erasing; refreshPlayers(); }
   else if (a==="move"){ moveTo(v, S.teams[0].includes(v) ? 1 : 0); }
   else actions[a](v);
+  guard();
 });
 app.addEventListener("input", e => {
   const t=e.target;
@@ -584,6 +609,20 @@ app.addEventListener("change", e => {
   /* se redibuja después del clic que haya quitado el foco */
   setTimeout(()=>{ if(view==="setup") keepScroll(); },250);
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  if (view === "count") cancelCount(); else pause();
+});
 home();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+/* Cuando el service worker nuevo toma el control, el inicio ofrece recargar */
+if ("serviceWorker" in navigator){
+  const sw = navigator.serviceWorker;
+  let had = !!sw.controller; /* la primera instalación no es una actualización */
+  sw.addEventListener("controllerchange", () => {
+    if (had){ updated = true; if (view === "home") home(); }
+    had = true;
+  });
+  sw.register("sw.js").then(reg => document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) reg.update().catch(() => {});
+  })).catch(() => {});
+}

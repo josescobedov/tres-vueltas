@@ -136,6 +136,7 @@ main[data-view="play"] .word{flex:1;min-height:0;min-width:0;gap:14px;padding:20
 #players .names button.dragging{position:relative;z-index:30;transition:none;box-shadow:0 12px 24px #0009}
 #trash{position:fixed;z-index:25;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom));width:min(92%,460px);padding:24px;border-radius:22px;border:3px dashed #fff8;background:#7a1f2bee;font:800 20px var(--head);text-align:center;color:#fff}
 #trash.over{background:var(--no);border-color:#fff;transform:scale(1.06)}
+button.update{background:var(--ok,#2fd687);color:var(--dark)}
 /* entre turnos: nombre en grande, cartas en un anillo y marcador a los lados */
 main[data-view="lobby"]{max-width:900px}
 .lobby{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3vh,26px);text-align:center}
